@@ -5,14 +5,14 @@
  * オブジェクト階層から該当する型を抽出するユーティリティ型
  */
 export type Get<T, P extends string> = P extends `${infer Key}.${infer Rest}`
-  ? Key extends keyof T
+  ? Key extends keyof NonNullable<T>
     ? // biome-ignore lint/suspicious/noExplicitAny: generic matching requires any
-      T[Key] extends (...args: any[]) => infer R
+      NonNullable<T>[Key] extends (...args: any[]) => infer R
       ? Get<R, Rest>
-      : Get<T[Key], Rest>
+      : Get<NonNullable<T>[Key], Rest>
     : never
-  : P extends keyof T
-    ? T[P]
+  : P extends keyof NonNullable<T>
+    ? NonNullable<T>[P]
     : never;
 
 /**
@@ -120,12 +120,14 @@ export interface GasRegistry {
 
 export type DeepPartial<T> = T extends (...args: infer A) => infer R
   ? (...args: A) => DeepPartial<R>
-  : T extends readonly (infer U)[]
+  : T extends (infer U)[]
     ? DeepPartial<U>[]
-    : T extends Date
-      ? T
-      : T extends object
-        ? {
-            [P in keyof T]?: DeepPartial<T[P]>;
-          }
-        : T;
+    : T extends readonly (infer U)[]
+      ? readonly DeepPartial<U>[]
+      : T extends Date
+        ? T
+        : T extends object
+          ? {
+              [P in keyof T]?: DeepPartial<T[P]>;
+            }
+          : T;

@@ -106,7 +106,7 @@ describe('DeepPartial', () => {
       { a?: string }[]
     >();
     expectTypeOf<DeepPartial<readonly { a: string }[]>>().toEqualTypeOf<
-      { a?: string }[]
+      readonly { a?: string }[]
     >();
   });
 
@@ -158,5 +158,15 @@ describe('mockChain type inference', () => {
     mockChain('ContentService.createTextOutput', () => ({
       getContent: () => 'Hello',
     }));
+  });
+
+  it('should resolve Advanced Services with undefined in GasRegistry', () => {
+    mockChain('Drive.Files.list', { files: [] });
+    mockChain('Drive.Files.list', () => ({ files: [{ id: 'file-1' }] }));
+  });
+
+  it('should accept readonly arrays in mockChain', () => {
+    const rows: readonly string[] = ['x'];
+    mockChain<'custom', () => readonly string[]>('custom', rows);
   });
 });
