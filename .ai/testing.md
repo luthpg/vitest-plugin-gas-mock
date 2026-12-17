@@ -12,13 +12,14 @@
 ## 必須検証コマンド
 
 ```bash
-pnpm lint                                    # biome ci (.ts/.js/.json/.md/.yml 全体)
-pnpm typecheck                               # tsc --noEmit (TypeScript 7)
-pnpm test                                    # pnpm generate && vitest --typecheck --run && vitest run --coverage
-pnpm build                                   # pnpm generate && unbuild -c
-pnpm pack:check                              # npm pack --dry-run --ignore-scripts (tarball 混入チェック)
-pnpm check:knowledge                         # ナレッジ参照リンク整合性 + 行数上限検証
-pnpm check:doc-sync -- --base origin/main --ci # ドキュメント同期ゲート (CI 同一範囲)
+pnpm lint                                          # biome ci (.ts/.js/.json/.md/.yml 全体)
+pnpm typecheck                                     # tsc --noEmit (TypeScript 7)
+pnpm test                                          # pnpm generate && vitest --typecheck --run && vitest run --coverage
+pnpm build                                         # pnpm generate && unbuild -c
+pnpm pack:check                                    # npm pack --dry-run --ignore-scripts (tarball 混入チェック)
+pnpm check:knowledge                               # ナレッジ参照リンク整合性 + 行数上限検証
+pnpm check:doc-sync -- --base origin/main --strict # コミット前 Doc-Sync ゲート (作業ツリー + ブランチ差分)
+pnpm check:doc-sync -- --base origin/main --ci     # プッシュ前・CI Doc-Sync ゲート (コミット済み差分限定)
 ```
 
 ## テスト作成・修正時のルール

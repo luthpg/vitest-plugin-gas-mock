@@ -89,7 +89,11 @@ function checkFile(filePath, errors) {
   const rawContent = fs.readFileSync(filePath, 'utf8');
   const lines = stripFencedCodeBlocks(rawContent);
 
-  const lineCount = rawContent.split(/\r?\n/).length;
+  const rawLines = rawContent.split(/\r?\n/);
+  const lineCount =
+    rawLines.length > 0 && rawLines[rawLines.length - 1] === ''
+      ? rawLines.length - 1
+      : rawLines.length;
   if (relFile === 'AGENTS.md' && lineCount > 100) {
     errors.push(`${relFile}: exceeds 100 lines (${lineCount} lines)`);
   }

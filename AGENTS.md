@@ -9,7 +9,7 @@
 - **Tarball クリーン性（公開物汚染禁止）**: `.ai/`, `.agents/`, `.agent/`, `AGENTS.md`, `scripts/`, `tests/`, `generator/`, `.docs/` が npm 公開物に含まれないよう `package.json` の `"files": ["dist"]` ホワイトリストを維持する。
 - **Single Source of Truth & KISS**: 冗長な互換ラッパーや二重実装を禁止し、公開境界を `package.json` `exports` と `src/index.ts` / `src/setup.ts` に一本化する。
 - **機密ファイル閲覧・編集禁止**: `.env` / `.env.*` / `.npmrc`（トークン記載時）はツールで閲覧・編集しない。
-- **コミット前ゲート**: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm check:knowledge`, `pnpm check:doc-sync -- --base origin/main --ci` を必ず通過させる。
+- **コミット前ゲート**: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm check:knowledge`, `pnpm check:doc-sync -- --base origin/main --strict`（コミット後・プッシュ前は `--ci`）を必ず通過させる。
 
 ## 1. Environment & Verification Commands
 

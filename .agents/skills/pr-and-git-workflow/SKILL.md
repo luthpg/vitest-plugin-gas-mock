@@ -24,7 +24,7 @@ description: Branching, Conventional Commits, PR creation, and review response w
 
 ## 3. コミット前・プッシュ前ゲート
 
-以下をすべて通過させてからコミット・プッシュする（プッシュ前は PR CI と同じ範囲を `--base origin/main --ci` で検査する）：
+以下をすべて通過させてからコミット・プッシュする（コミット前は未コミット変更も含む `--strict` で必須文書の不足を解消し、コミット後・プッシュ前は PR CI と同じ範囲を `--ci` で最終確認する）：
 
 ```powershell
 pnpm lint
@@ -32,6 +32,8 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm check:knowledge
+pnpm check:doc-sync -- --base origin/main --strict
+# コミット後・プッシュ前（CI 同一範囲）
 pnpm check:doc-sync -- --base origin/main --ci
 ```
 

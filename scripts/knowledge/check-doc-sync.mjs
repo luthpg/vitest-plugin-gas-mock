@@ -5,16 +5,19 @@ const ROOT_DIR = process.cwd();
 function parseArgs(argv) {
   let base = null;
   let ci = false;
+  let strict = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--ci') {
       ci = true;
+    } else if (arg === '--strict') {
+      strict = true;
     } else if (arg === '--base' && i + 1 < argv.length) {
       base = argv[i + 1];
       i++;
     }
   }
-  return { base, ci };
+  return { base, ci, strict };
 }
 
 function runGit(args) {
@@ -118,7 +121,7 @@ const RULES = [
   },
 ];
 
-const { base, ci } = parseArgs(process.argv.slice(2));
+const { base, ci, strict } = parseArgs(process.argv.slice(2));
 const changedFiles = collectChangedFiles(base, ci);
 
 if (changedFiles.length === 0) {
@@ -153,16 +156,17 @@ for (const rule of RULES) {
   }
 }
 
-if (hasRequiredFailure && ci) {
+if (hasRequiredFailure && (ci || strict)) {
+  const mode = ci ? 'CI mode' : 'strict mode';
   console.error(
-    '\n❌ Doc-Sync gate failed in CI mode: required documentation updates are missing.',
+    `\n❌ Doc-Sync gate failed in ${mode}: required documentation updates are missing.`,
   );
   process.exit(1);
 }
 
 if (hasRequiredFailure) {
   console.log(
-    '\n⚠️  Doc-Sync warning: required documentation updates are pending (will fail in --ci mode).',
+    '\n⚠️  Doc-Sync warning: required documentation updates are pending (will fail in --strict / --ci mode).',
   );
 } else {
   console.log('\n✅ Doc-Sync check passed.');
