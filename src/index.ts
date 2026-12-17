@@ -1,2 +1,2 @@
 export { mockGas } from './plugin';
-export { mockChain } from './runtime/helpers';
+export { clearMocks, mockChain } from './runtime/helpers';

@@ -1,5 +1,6 @@
-import { describe, expectTypeOf, it } from 'vitest';
-import type { Get } from '../../src/runtime/types';
+import { describe, expectTypeOf, it, vi } from 'vitest';
+import { mockChain } from '../../src/runtime/helpers';
+import type { DeepPartial, Get } from '../../src/runtime/types';
 
 describe('Get type utility', () => {
   interface TestRegistry {
@@ -67,9 +68,6 @@ describe('Get type utility', () => {
   });
 });
 
-import type { mockChain } from '../../src/runtime/helpers';
-import type { DeepPartial } from '../../src/runtime/types';
-
 describe('DeepPartial', () => {
   it('should handle primitives', () => {
     expectTypeOf<DeepPartial<string>>().toEqualTypeOf<string>();
@@ -92,12 +90,31 @@ describe('DeepPartial', () => {
     }>();
   });
 
+  it('should preserve function signatures and apply DeepPartial to return types', () => {
+    expectTypeOf<
+      DeepPartial<(x: number) => { a: string; b: number }>
+    >().toEqualTypeOf<(x: number) => { a?: string; b?: number }>();
+
+    expectTypeOf<
+      DeepPartial<GoogleAppsScript.URL_Fetch.HTTPResponse>['getResponseCode']
+    >().toEqualTypeOf<(() => number) | undefined>();
+  });
+
   it('should handle arrays', () => {
-    // Arrays are objects, so they become object-like with optional indices?
-    // Actually, arrays in GAS are usually treated as arrays.
-    // DeepPartial<any[]>
-    expectTypeOf<DeepPartial<string[]>>().toBeObject();
-    // This might be tricky if user expects array methods to remain.
+    expectTypeOf<DeepPartial<string[]>>().toEqualTypeOf<string[]>();
+    expectTypeOf<DeepPartial<{ a: string }[]>>().toEqualTypeOf<
+      { a?: string }[]
+    >();
+    expectTypeOf<DeepPartial<readonly { a: string }[]>>().toEqualTypeOf<
+      { a?: string }[]
+    >();
+  });
+
+  it('should preserve Date objects', () => {
+    expectTypeOf<DeepPartial<Date>>().toEqualTypeOf<Date>();
+    expectTypeOf<DeepPartial<{ createdAt: Date }>>().toEqualTypeOf<{
+      createdAt?: Date;
+    }>();
   });
 });
 
@@ -111,5 +128,35 @@ describe('mockChain type inference', () => {
     type Return = ReturnType<Callback>;
 
     expectTypeOf<Return>().toEqualTypeOf<string>();
+  });
+
+  it('should accept Vitest 5 ReturnType<typeof vi.fn> and vi.fn() mocks', () => {
+    const fetchMock: ReturnType<typeof vi.fn> = vi.fn();
+    mockChain('UrlFetchApp.fetch', fetchMock);
+
+    const fn = vi.fn().mockReturnValue({ getResponseCode: () => 200 });
+    mockChain('UrlFetchApp.fetch', fn);
+  });
+
+  it('should type-check methods on DeepPartial return objects', () => {
+    mockChain('UrlFetchApp.fetch', { getResponseCode: () => 200 });
+
+    mockChain('UrlFetchApp.fetch', {
+      // @ts-expect-error getResponseCode must return number, not string
+      getResponseCode: () => '200',
+    });
+  });
+
+  it('should infer standard GAS services from GasRegistry without explicit second type argument', () => {
+    mockChain('ScriptApp.getProjectTriggers', () => []);
+    mockChain('MailApp.getRemainingDailyQuota', () => 100);
+    mockChain('Session.getScriptTimeZone', () => 'Asia/Tokyo');
+    mockChain('Logger.getLog', () => 'log output');
+    mockChain('HtmlService.createHtmlOutput', () => ({
+      getContent: () => '<p>Hello</p>',
+    }));
+    mockChain('ContentService.createTextOutput', () => ({
+      getContent: () => 'Hello',
+    }));
   });
 });

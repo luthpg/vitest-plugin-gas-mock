@@ -3,6 +3,7 @@
  * キー: "ClassName.methodName" または "ClassName.methodName.chainedMethodName"
  * 値: 返すべき値
  */
+import type { MockInstance } from 'vitest';
 import type { DeepPartial, GasRegistry, Get } from './types';
 
 /**
@@ -20,7 +21,8 @@ const overrideRegistry = new Map<string, any>();
 export function mockChain<P extends string, Target = Get<GasRegistry, P>>(
   path: P,
   value: Target extends (...args: infer Args) => infer R
-    ? ((...args: Args) => DeepPartial<R>) | DeepPartial<R>
+    ? // biome-ignore lint/suspicious/noExplicitAny: accept any Vitest Mock/MockInstance including ReturnType<typeof vi.fn>
+      ((...args: Args) => DeepPartial<R>) | DeepPartial<R> | MockInstance<any>
     : DeepPartial<Target> | any,
 ) {
   overrideRegistry.set(path, value);
