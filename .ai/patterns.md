@@ -9,7 +9,7 @@
   3. `classDef.v`（Enum メンバー）→ 定数値をそのまま返す
   4. `classDef.m`（メソッド定義）→ キャッシュ済みの `vi.fn()` を返すか新規生成し、`getOverride(nextPath)` を最優先評価してから `resolveReturnValue` + 次元数（`d` / `ii`）に応じた配列ラップを返す
   5. ネストされたクラス/Enum（`${actualClassName}.${paramName}`）→ 再帰的に `createMock`
-- 名前空間衝突回避のため、`generator/analyzer.ts` で重複インターフェースは `Namespace.ClassName`（FQN）として格納され、`factory.ts` は `path` の先頭サービス名（例: `SpreadsheetApp` → `Spreadsheet.${type}`）から優先解決する。
+- 名前空間衝突回避のため、`generator/analyzer.ts` で重複インターフェースは `Namespace.ClassName`（FQN）として格納される。`factory.ts` はまず単純名で `classMap` を検索し、見つからない場合のみ `path` 先頭のサービス名（例: `SpreadsheetApp` → `Spreadsheet.${type}`）を使って FQN へフォールバックする。
 
 ## 2. 型推論ユーティリティ（[`src/runtime/types.ts`](../src/runtime/types.ts)）
 

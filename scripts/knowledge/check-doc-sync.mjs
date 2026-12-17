@@ -23,14 +23,26 @@ function runGit(args) {
       cwd: ROOT_DIR,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-    }).trim();
-  } catch {
-    return '';
+    });
+  } catch (err) {
+    const stderr = err?.stderr ? String(err.stderr).trim() : String(err);
+    console.error(`❌ Git command failed: git ${args.join(' ')}`);
+    if (stderr) {
+      console.error(`   ${stderr}`);
+    }
+    process.exit(1);
   }
 }
 
-function collectChangedFiles(base) {
+function collectChangedFiles(base, ci) {
   const files = new Set();
+
+  if (ci && !base) {
+    console.error(
+      '❌ Doc-Sync gate error: --ci mode requires --base <ref> to verify committed changes.',
+    );
+    process.exit(1);
+  }
 
   if (base) {
     const diffOut = runGit([
@@ -40,19 +52,23 @@ function collectChangedFiles(base) {
       `${base}...HEAD`,
     ]);
     for (const line of diffOut.split(/\r?\n/)) {
-      if (line.trim()) files.add(line.trim());
+      const trimmed = line.trim();
+      if (trimmed) files.add(trimmed);
     }
   }
 
-  const statusOut = runGit(['status', '--porcelain', '-uall']);
-  for (const line of statusOut.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const filePath = line.slice(3).trim();
-    if (filePath) {
-      const normalized = filePath.includes(' -> ')
-        ? filePath.split(' -> ')[1].trim()
-        : filePath;
-      files.add(normalized);
+  // In CI mode, evaluate only committed changes in the target range so working tree artifacts cannot spoof sync.
+  if (!ci) {
+    const statusOut = runGit(['status', '--porcelain', '-uall']);
+    for (const line of statusOut.split(/\r?\n/)) {
+      if (line.length < 4) continue;
+      const filePath = line.slice(3).trim();
+      if (filePath) {
+        const normalized = filePath.includes(' -> ')
+          ? filePath.split(' -> ')[1].trim()
+          : filePath;
+        files.add(normalized);
+      }
     }
   }
 
@@ -103,7 +119,7 @@ const RULES = [
 ];
 
 const { base, ci } = parseArgs(process.argv.slice(2));
-const changedFiles = collectChangedFiles(base);
+const changedFiles = collectChangedFiles(base, ci);
 
 if (changedFiles.length === 0) {
   console.log('✅ Doc-Sync check passed (no changed files detected).');

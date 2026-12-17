@@ -27,5 +27,5 @@
 
 ## 5. CI/CD・リリース整合性
 
-- PR / `main` push 検証（[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)）では `actions/checkout` に `fetch-depth: 0` を設定し、`check:knowledge` と `check:doc-sync` を実行する。
-- リリースワークフロー（[`.github/workflows/publish.yml`](../.github/workflows/publish.yml)）の `npm publish --provenance --access public` と最小権限（`contents: read`, `id-token: write`）を維持する。
+- PR / `main` push 検証（[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)）は Node.js 24.x / 26.x で実行し、`actions/checkout` に `fetch-depth: 0` を設定した上で `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm check:knowledge`, `pnpm check:doc-sync -- --base ... --ci` を通過させる。
+- リリースワークフロー（[`.github/workflows/publish.yml`](../.github/workflows/publish.yml)）は Node.js 24.x で実行し、タグ名と `package.json` `version` の一致確認、`npm publish --provenance --access public`、最小権限（`contents: read`, `id-token: write`）を維持する。

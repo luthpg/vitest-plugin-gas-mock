@@ -11,10 +11,10 @@
 
 ## 横断整合性マトリクス
 
-| 変更対象 | 重要度 | 同期先ドキュメント |
-|---|---|---|
-| `src/index.ts`, `src/plugin.ts`, `src/setup.ts`, `src/runtime/helpers.ts`, `src/runtime/types.ts`, `package.json` | `REQUIRED` | [`README.md`](../../README.md), [`.ai/api-contract.md`](../api-contract.md), [`.ai/invariants.md`](../invariants.md) |
-| `src/**`, `generator/**` | `RECOMMENDED` | [`.ai/architecture.md`](../architecture.md) |
-| `tsconfig*.json`, `build.config.ts`, `vitest.config.ts`, `biome.json` | `REQUIRED` | [`.ai/invariants.md`](../invariants.md), [`.ai/pitfalls/packaging-and-types.md`](../pitfalls/packaging-and-types.md) |
-| `tests/**` | `CHECK_IF_SPEC_CHANGED` | [`.ai/testing.md`](../testing.md) |
-| `.github/workflows/*.yml` | `REQUIRED` | [`.ai/pitfalls/workflow-ci.md`](../pitfalls/workflow-ci.md) |
+| 変更対象                                                                                                          | 重要度                  | 同期先ドキュメント                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `src/index.ts`, `src/plugin.ts`, `src/setup.ts`, `src/runtime/helpers.ts`, `src/runtime/types.ts`, `package.json` | `REQUIRED`              | [`README.md`](../../README.md), [`.ai/api-contract.md`](../api-contract.md), [`.ai/invariants.md`](../invariants.md) |
+| `src/**`, `generator/**`                                                                                          | `RECOMMENDED`           | [`.ai/architecture.md`](../architecture.md)                                                                          |
+| `tsconfig*.json`, `build.config.ts`, `vitest.config.ts`, `biome.json`                                             | `REQUIRED`              | [`.ai/invariants.md`](../invariants.md), [`.ai/pitfalls/packaging-and-types.md`](../pitfalls/packaging-and-types.md) |
+| `tests/**`                                                                                                        | `CHECK_IF_SPEC_CHANGED` | [`.ai/testing.md`](../testing.md)                                                                                    |
+| `.github/workflows/*.yml`                                                                                         | `REQUIRED`              | [`.ai/pitfalls/workflow-ci.md`](../pitfalls/workflow-ci.md)                                                          |

@@ -49,7 +49,7 @@ import { it, expect } from 'vitest';
 it('should mock SpreadsheetApp', () => {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   expect(ss).toBeDefined();
-  
+
   const sheet = ss.getSheetByName('MySheet');
   expect(sheet).toBeDefined();
 });
@@ -64,13 +64,10 @@ import { it, expect } from 'vitest';
 import { mockChain } from '@ciderjs/vitest-plugin-gas-mock';
 
 it('should return specific value for a chain', () => {
-  const mockValue = "Hello from mock";
-  
+  const mockValue = 'Hello from mock';
+
   // Set the override
-  mockChain(
-    'SpreadsheetApp.getActiveSpreadsheet.getName', 
-    mockValue
-  );
+  mockChain('SpreadsheetApp.getActiveSpreadsheet.getName', mockValue);
 
   const name = SpreadsheetApp.getActiveSpreadsheet().getName();
   expect(name).toBe(mockValue);

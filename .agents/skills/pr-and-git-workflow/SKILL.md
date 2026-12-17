@@ -1,4 +1,5 @@
 ---
+
 name: pr-and-git-workflow
 description: Branching, Conventional Commits, PR creation, and review response workflow for @ciderjs/vitest-plugin-gas-mock.
 ---
@@ -21,16 +22,17 @@ description: Branching, Conventional Commits, PR creation, and review response w
   - 例: `chore(ai): bootstrap AI knowledge base and doc-sync gates`
 - Windows PowerShell 環境では git コマンドを連結せず 1 コマンドずつ実行する（既存 [`.agent/skills/commit-msg/SKILL.md`](../../../.agent/skills/commit-msg/SKILL.md) も参照）。
 
-## 3. コミット前ゲート
+## 3. コミット前・プッシュ前ゲート
 
-以下をすべて通過させてからコミット・プッシュする：
+以下をすべて通過させてからコミット・プッシュする（プッシュ前は PR CI と同じ範囲を `--base origin/main --ci` で検査する）：
 
 ```powershell
+pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
 pnpm check:knowledge
-pnpm check:doc-sync
+pnpm check:doc-sync -- --base origin/main --ci
 ```
 
 ## 4. PR・レビュー対応ルール

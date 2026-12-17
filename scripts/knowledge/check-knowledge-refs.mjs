@@ -35,13 +35,31 @@ function collectMarkdownFiles(dirPath, results) {
 
 function stripFencedCodeBlocks(content) {
   const lines = content.split(/\r?\n/);
-  let inFence = false;
+  let fenceChar = null;
+  let fenceLen = 0;
+
   return lines.map((line) => {
-    if (/^\s*```/.test(line)) {
-      inFence = !inFence;
-      return '';
+    if (fenceChar === null) {
+      const openMatch = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+      if (openMatch) {
+        const marker = openMatch[1];
+        const rest = openMatch[2];
+        // CommonMark: backtick fence info strings cannot contain backticks
+        if (marker[0] !== '`' || !rest.includes('`')) {
+          fenceChar = marker[0];
+          fenceLen = marker.length;
+          return '';
+        }
+      }
+      return line;
     }
-    return inFence ? '' : line;
+
+    const closePattern = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`);
+    if (closePattern.test(line)) {
+      fenceChar = null;
+      fenceLen = 0;
+    }
+    return '';
   });
 }
 
@@ -71,11 +89,12 @@ function checkFile(filePath, errors) {
   const rawContent = fs.readFileSync(filePath, 'utf8');
   const lines = stripFencedCodeBlocks(rawContent);
 
-  if (relFile === 'AGENTS.md') {
-    const lineCount = rawContent.split(/\r?\n/).length;
-    if (lineCount > 100) {
-      errors.push(`${relFile}: exceeds 100 lines (${lineCount} lines)`);
-    }
+  const lineCount = rawContent.split(/\r?\n/).length;
+  if (relFile === 'AGENTS.md' && lineCount > 100) {
+    errors.push(`${relFile}: exceeds 100 lines (${lineCount} lines)`);
+  }
+  if (relFile.startsWith('.ai/') && lineCount > 200) {
+    errors.push(`${relFile}: exceeds 200 lines (${lineCount} lines)`);
   }
 
   lines.forEach((line, index) => {

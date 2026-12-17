@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        node-version: [20.x]
+        node-version: [24.x, 26.x]
 
     permissions:
       contents: read
@@ -32,10 +32,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-          cache: 'pnpm'
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
 
       - name: Typecheck
         run: pnpm typecheck
@@ -55,4 +58,11 @@ jobs:
 
       - name: Check doc-sync (push)
         if: github.event_name == 'push'
-        run: pnpm check:doc-sync -- --base HEAD~1 --ci
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          BASE_REF="$BEFORE_SHA"
+          if [ -z "$BASE_REF" ] || [ "$BASE_REF" = "0000000000000000000000000000000000000000" ]; then
+            BASE_REF="HEAD~1"
+          fi
+          pnpm check:doc-sync -- --base "$BASE_REF" --ci

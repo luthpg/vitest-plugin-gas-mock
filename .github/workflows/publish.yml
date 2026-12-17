@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        node-version: [20.x]
+        node-version: [24.x]
         os: [ubuntu-latest]
 
     permissions:
@@ -31,11 +31,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-          registry-url: 'https://registry.npmjs.org'
-          cache: 'pnpm'
+          registry-url: "https://registry.npmjs.org"
+          cache: "pnpm"
+
+      - name: Verify tag matches package.json version 🏷️
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          node -e "const pkg = require('./package.json'); const expected = 'v' + pkg.version; if (process.env.TAG_NAME !== expected) { console.error('Tag mismatch:', process.env.TAG_NAME, '!==', expected); process.exit(1); } console.log('Tag matches package.json version:', expected);"
 
       - name: Install dependencies 🧹
-        run: pnpm i
+        run: pnpm install --frozen-lockfile
 
       - name: Build 🔨
         run: pnpm run all-checks
