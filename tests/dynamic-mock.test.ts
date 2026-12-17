@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockChain } from '../src/runtime/helpers';
 
 describe('Dynamic Mock Behavior', () => {
@@ -78,5 +78,32 @@ describe('Dynamic Mock Behavior', () => {
     // Incorrect usage (commented out to avoid build failure, but serves as documentation)
     // mockChain('SpreadsheetApp.getActiveSpreadsheet.getName', (arg: number) => 'Name'); // Argument type mismatch
     // mockChain('SpreadsheetApp.getActiveSpreadsheet.getName', () => 123); // Return type mismatch
+  });
+
+  it('should accept Vitest vi.fn() mocks in mockChain', () => {
+    const fn = vi.fn().mockReturnValue({ getResponseCode: () => 200 });
+    mockChain('UrlFetchApp.fetch', fn);
+
+    const response = UrlFetchApp.fetch('https://example.com');
+    expect(response.getResponseCode()).toBe(200);
+    expect(fn).toHaveBeenCalledWith('https://example.com');
+
+    const fetchMock: ReturnType<typeof vi.fn> = vi.fn(() => ({
+      getResponseCode: () => 201,
+    }));
+    mockChain('UrlFetchApp.fetch', fetchMock);
+
+    expect(UrlFetchApp.fetch('https://example.com/v2').getResponseCode()).toBe(
+      201,
+    );
+    expect(fetchMock).toHaveBeenCalledWith('https://example.com/v2');
+  });
+
+  it('should support mocking ScriptApp and other standard GAS services', () => {
+    mockChain('ScriptApp.getProjectTriggers', () => []);
+    expect(ScriptApp.getProjectTriggers()).toEqual([]);
+
+    mockChain('Session.getScriptTimeZone', () => 'Asia/Tokyo');
+    expect(Session.getScriptTimeZone()).toBe('Asia/Tokyo');
   });
 });

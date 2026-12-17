@@ -37,6 +37,7 @@
 各メソッドにはデフォルトで「次のクラスモックを返す」実装を与えます。
 
 例（擬似コード）:
+
 ```typescript
 const createMock = (name, returnTypeGetter) => {
   const fn = vi.fn((...args) => {
@@ -59,7 +60,7 @@ test('deep chain', () => {
   mockChain(
     SpreadsheetApp,
     'getActiveSpreadsheet.getSheetByName.getRange.getValue',
-    'Custom Value'
+    'Custom Value',
   );
   // これにより、途中のパスが自動的に繋ぎ直され、末端が 'Custom Value' を返す
 });
@@ -88,7 +89,7 @@ export function gasmockPlugin() {
       if (id === '\0virtual:gasmock-setup') {
         // ここで生成済みの Mock Graph 構築スクリプトを返す
       }
-    }
+    },
   };
 }
 ```
@@ -135,10 +136,10 @@ import { it, expect } from 'vitest';
 it('should mock GAS deep chains', () => {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName('Sheet1');
-  
+
   // 自動的にモックが繋がっている
   expect(sheet).toBeDefined();
-  
+
   // 呼び出し監視も標準の vi.fn() として可能
   expect(ss.getSheetByName).toHaveBeenCalledWith('Sheet1');
 });

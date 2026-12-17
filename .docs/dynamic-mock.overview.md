@@ -19,14 +19,13 @@ TypeScript の **Template Literal Types** と **Recursive Conditional Types** �
  * 文字列パス（"SpreadsheetApp.getActive..."）を分解し、
  * オブジェクト階層から該当する型を抽出するユーティリティ型
  */
-type Get<T, P extends string> =
-  P extends `\${infer Key}.\${infer Rest}`
-    ? Key extends keyof T
-      ? Get<T[Key], Rest>
-      : never
-    : P extends keyof T
-      ? T[P]
-      : never;
+type Get<T, P extends string> = P extends `\${infer Key}.\${infer Rest}`
+  ? Key extends keyof T
+    ? Get<T[Key], Rest>
+    : never
+  : P extends keyof T
+    ? T[P]
+    : never;
 
 /**
  * GAS の全サービスを統合するレジストリ
@@ -45,14 +44,11 @@ interface GasRegistry {
 `mockChain` のシグネチャを拡張し、第 2 引数に「値」または「関数」を受け取れるようにします。
 
 ```typescript
-export function mockChain<
-  P extends string,
-  Target = Get<GasRegistry, P>
->(
+export function mockChain<P extends string, Target = Get<GasRegistry, P>>(
   path: P,
   handler: Target extends (...args: infer Args) => infer R
     ? ((...args: Args) => R | any) | R // 関数、または戻り値そのもの
-    : Target // プロパティの場合
+    : Target, // プロパティの場合
 ): void;
 ```
 
@@ -84,11 +80,12 @@ mockChain('SpreadsheetApp.getActiveSpreadsheet.setName', (name) => {
 
 ## 6. メリットと考慮事項
 
-| 項目 | 内容 |
-| :--- | :--- |
-| **保守性** | ビルド時のコード生成が不要。`@types` を更新するだけで最新の GAS API に追随可能。 |
-| **利便性** | ユーザーが型アノテーションを書く必要がなく、エディタの補完に身を任せられる。 |
+| 項目         | 内容                                                                                                    |
+| :----------- | :------------------------------------------------------------------------------------------------------ |
+| **保守性**   | ビルド時のコード生成が不要。`@types` を更新するだけで最新の GAS API に追随可能。                        |
+| **利便性**   | ユーザーが型アノテーションを書く必要がなく、エディタの補完に身を任せられる。                            |
 | **制限事項** | 同名で引数構成が異なる「オーバーロード」の場合、TS の仕様上、最初または最後の定義のみが推論対象となる。 |
 
 ---
+
 **Document Status**: Proposal / Ready for Implementation

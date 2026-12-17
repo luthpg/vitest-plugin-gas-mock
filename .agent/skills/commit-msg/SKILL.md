@@ -1,4 +1,5 @@
 ---
+
 name: commit-msg
 description: Analyzes staged files, generates an appropriate commit message, and executes the commit.
 ---
