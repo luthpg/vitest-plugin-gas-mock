@@ -76,4 +76,25 @@ describe('factory integration', () => {
     expect(Array.isArray(values[0])).toBe(true);
     expect(values[0].length).toBe(1);
   });
+
+  test('should resolve collided class names using root service namespace (e.g., GroupsApp -> Groups.Group)', () => {
+    // Direct createMock call with GroupsApp path must resolve Groups.Group, not Spreadsheet.Group
+    const group = createMock('Group', 'GroupsApp.getGroupByEmail') as any;
+    expect(group.hasUser('tester@example.com')).toBe(false);
+    expect(group.getEmail()).toBe('');
+
+    // SpreadsheetApp path must resolve Spreadsheet.Group
+    const ssGroup = createMock(
+      'Group',
+      'SpreadsheetApp.getActiveSpreadsheet.getActiveSheet.getRowGroup',
+    ) as any;
+    expect(ssGroup.isCollapsed()).toBe(false);
+
+    // SlidesApp path must resolve Slides.Group
+    const slidesGroup = createMock(
+      'Group',
+      'SlidesApp.getActivePresentation.getSlides',
+    ) as any;
+    expect(slidesGroup.getTitle()).toBe('');
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mockChain } from '../src/runtime/helpers';
+import { clearMocks, mockChain } from '../src/runtime/helpers';
 
 describe('Dynamic Mock Behavior', () => {
   it('should support static value override (backward compatibility)', () => {
@@ -105,5 +105,36 @@ describe('Dynamic Mock Behavior', () => {
 
     mockChain('Session.getScriptTimeZone', () => 'Asia/Tokyo');
     expect(Session.getScriptTimeZone()).toBe('Asia/Tokyo');
+  });
+
+  it('should support overloaded GAS methods in both partial return objects and direct mockChain', () => {
+    try {
+      mockChain('GroupsApp.getGroupByEmail', () => ({
+        hasUser: (email: string) => email === 'tester@example.com',
+      }));
+
+      const group = GroupsApp.getGroupByEmail('devs@example.com');
+      expect(group.hasUser('tester@example.com')).toBe(true);
+      expect(group.hasUser('other@example.com')).toBe(false);
+
+      clearMocks();
+
+      mockChain(
+        'GroupsApp.getGroupByEmail.hasUser',
+        (email: string) => email === 'tester@example.com',
+      );
+      expect(
+        GroupsApp.getGroupByEmail('devs@example.com').hasUser(
+          'tester@example.com',
+        ),
+      ).toBe(true);
+      expect(
+        GroupsApp.getGroupByEmail('devs@example.com').hasUser(
+          'other@example.com',
+        ),
+      ).toBe(false);
+    } finally {
+      clearMocks();
+    }
   });
 });

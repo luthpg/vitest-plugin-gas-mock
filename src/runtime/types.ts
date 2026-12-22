@@ -1,19 +1,192 @@
 /// <reference types="google-apps-script" />
 
+type IsAny<T> = 0 extends 1 & T ? true : false;
+
+type IsUnion<T, U = T> = T extends unknown
+  ? [U] extends [T]
+    ? false
+    : true
+  : never;
+
+/**
+ * 関数のオーバーロードシグネチャ（最大 10 個）を [Args, Return] タプルのユニオンとして抽出する。
+ * `@types/google-apps-script` の最大オーバーロード数（8）に対して余裕を持たせて 10 スロットを確保する。
+ */
+type OverloadTuples<T> = T extends {
+  (...args: infer A1): infer R1;
+  (...args: infer A2): infer R2;
+  (...args: infer A3): infer R3;
+  (...args: infer A4): infer R4;
+  (...args: infer A5): infer R5;
+  (...args: infer A6): infer R6;
+  (...args: infer A7): infer R7;
+  (...args: infer A8): infer R8;
+  (...args: infer A9): infer R9;
+  (...args: infer A10): infer R10;
+}
+  ?
+      | [A1, R1]
+      | [A2, R2]
+      | [A3, R3]
+      | [A4, R4]
+      | [A5, R5]
+      | [A6, R6]
+      | [A7, R7]
+      | [A8, R8]
+      | [A9, R9]
+      | [A10, R10]
+  : T extends (...args: infer A) => infer R
+    ? [A, R]
+    : never;
+
+type ExtractArgs<Pairs> = Pairs extends [
+  infer A extends readonly unknown[],
+  unknown,
+]
+  ? A
+  : never;
+
+type ExtractReturn<Pairs> = Pairs extends [unknown, infer R] ? R : never;
+
+type IsPureArray<T extends readonly unknown[]> = [T] extends [readonly []]
+  ? false
+  : T extends readonly [unknown, ...unknown[]]
+    ? false
+    : T[number][] extends T
+      ? true
+      : readonly T[number][] extends T
+        ? true
+        : false;
+
+type HasLeadingRest<T extends readonly unknown[]> = [T] extends [never]
+  ? false
+  : [T] extends [readonly []]
+    ? false
+    : T extends readonly [unknown, ...unknown[]]
+      ? false
+      : [] extends T
+        ? false
+        : true;
+
+type HasAnyLeadingRest<T extends readonly unknown[]> = true extends (
+  T extends unknown
+    ? HasLeadingRest<T>
+    : never
+)
+  ? true
+  : false;
+
+type HasNonPureArray<T extends readonly unknown[]> = true extends (
+  T extends unknown
+    ? IsPureArray<T> extends false
+      ? true
+      : false
+    : never
+)
+  ? true
+  : false;
+
+type ShouldTerminateRest<T extends readonly unknown[]> =
+  HasAnyLeadingRest<T> extends true
+    ? true
+    : HasNonPureArray<T> extends false
+      ? true
+      : false;
+
+type HeadOfTuple<T extends readonly unknown[]> = T extends readonly [
+  infer H,
+  ...unknown[],
+]
+  ? H
+  : T extends readonly [(infer H)?, ...unknown[]]
+    ? H
+    : T extends readonly (infer E)[]
+      ? E
+      : never;
+
+type TailOfTuple<T extends readonly unknown[]> = T extends readonly [
+  unknown,
+  ...infer Rest,
+]
+  ? Rest
+  : T extends readonly [unknown?, ...infer Rest]
+    ? Rest
+    : T extends readonly unknown[]
+      ? T
+      : [];
+
+/**
+ * 複数オーバーロードの引数タプルユニオンを位置ごとにマージした単一タプルへ畳み込む。
+ * 末尾再帰アキュムレータにより任意の有限引数数（11 引数以上含む）の型・必須/任意・長さを保持しつつ、
+ * 省略可能な位置は任意要素 `?`、レスト境界（先頭レストタプル・純粋配列のみ）および `any` は
+ * 要素型を保持したまま無限再帰を防ぎつつ終端させる。
+ */
+type MergeArgs<
+  T extends readonly unknown[],
+  Acc extends readonly unknown[] = [],
+> =
+  IsAny<T> extends true
+    ? [...Acc, ...unknown[]]
+    : [Exclude<T, readonly []>] extends [never]
+      ? Acc
+      : Exclude<T, readonly []> extends infer NonEmpty extends
+            readonly unknown[]
+        ? ShouldTerminateRest<NonEmpty> extends true
+          ? [...Acc, ...(NonEmpty extends readonly (infer E)[] ? E : never)[]]
+          : [] extends T
+            ? MergeArgs<
+                TailOfTuple<NonEmpty> | [],
+                [...Acc, HeadOfTuple<NonEmpty>?]
+              >
+            : MergeArgs<TailOfTuple<NonEmpty>, [...Acc, HeadOfTuple<NonEmpty>]>
+        : Acc;
+
+/**
+ * メソッド構文による双変コールバック型。
+ * オーバーロード関数の位置別マージ引数に対して、特定オーバーロードのみの引数型（例: `email: string`）と
+ * 文脈型推論（型注釈なしコールバック）の両立を可能にする。
+ */
+type BivariantCallback<Args extends readonly unknown[], Return> = {
+  bivarianceHack(...args: Args): Return;
+}['bivarianceHack'];
+
+/**
+ * オーバーロード関数の全シグネチャから戻り値型ユニオンを抽出する。
+ */
+export type OverloadReturnType<T> = ExtractReturn<OverloadTuples<T>>;
+
+/**
+ * 関数型を `DeepPartial` 戻り値付きモック関数型に変換する。
+ * 単一シグネチャは反変性を厳密維持し、複数オーバーロードは位置別マージ＋双変シグネチャに変換する。
+ */
+export type DeepPartialFunction<T> =
+  OverloadTuples<T> extends infer Pairs
+    ? true extends IsUnion<Pairs>
+      ? BivariantCallback<
+          MergeArgs<ExtractArgs<Pairs>>,
+          DeepPartial<ExtractReturn<Pairs>>
+        >
+      : T extends (...args: infer A) => infer R
+        ? (...args: A) => DeepPartial<R>
+        : never
+    : never;
+
 /**
  * 文字列パス（"SpreadsheetApp.getActiveSpreadsheet..."）を分解し、
  * オブジェクト階層から該当する型を抽出するユーティリティ型
  */
-export type Get<T, P extends string> = P extends `${infer Key}.${infer Rest}`
-  ? Key extends keyof NonNullable<T>
-    ? // biome-ignore lint/suspicious/noExplicitAny: generic matching requires any
-      NonNullable<T>[Key] extends (...args: any[]) => infer R
-      ? Get<R, Rest>
-      : Get<NonNullable<T>[Key], Rest>
-    : never
-  : P extends keyof NonNullable<T>
-    ? NonNullable<T>[P]
-    : never;
+export type Get<T, P extends string> = T extends unknown
+  ? P extends `${infer Key}.${infer Rest}`
+    ? Key extends keyof NonNullable<T>
+      ? // biome-ignore lint/suspicious/noExplicitAny: generic matching requires any
+        NonNullable<T>[Key] extends (...args: any[]) => unknown
+        ? Get<OverloadReturnType<NonNullable<T>[Key]>, Rest>
+        : Get<NonNullable<T>[Key], Rest>
+      : never
+    : P extends keyof NonNullable<T>
+      ? NonNullable<T>[P]
+      : never
+  : never;
 
 /**
  * GAS の全サービスを統合するレジストリ
@@ -118,16 +291,23 @@ export interface GasRegistry {
   DriveActivity: GoogleAppsScript.DriveActivity | undefined;
 }
 
-export type DeepPartial<T> = T extends (...args: infer A) => infer R
-  ? (...args: A) => DeepPartial<R>
-  : T extends (infer U)[]
-    ? DeepPartial<U>[]
-    : T extends readonly (infer U)[]
-      ? readonly DeepPartial<U>[]
-      : T extends Date
-        ? T
-        : T extends object
-          ? {
-              [P in keyof T]?: DeepPartial<T[P]>;
-            }
-          : T;
+export type DeepPartial<T> =
+  IsAny<T> extends true
+    ? // biome-ignore lint/suspicious/noExplicitAny: preserve any without expanding conditional branches
+      any
+    : [T] extends [never]
+      ? never
+      : // biome-ignore lint/suspicious/noExplicitAny: generic matching requires any
+        T extends (...args: any[]) => unknown
+        ? DeepPartialFunction<T>
+        : T extends (infer U)[]
+          ? DeepPartial<U>[]
+          : T extends readonly (infer U)[]
+            ? readonly DeepPartial<U>[]
+            : T extends Date
+              ? T
+              : T extends object
+                ? {
+                    [P in keyof T]?: DeepPartial<T[P]>;
+                  }
+                : T;

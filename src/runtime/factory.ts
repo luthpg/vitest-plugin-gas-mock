@@ -2,6 +2,61 @@ import { vi } from 'vitest';
 import { getOverride } from './helpers';
 import { classMap } from './loader';
 
+const SERVICE_NAMESPACE_MAP: Record<string, string> = {
+  SpreadsheetApp: 'Spreadsheet',
+  DocumentApp: 'Document',
+  SlidesApp: 'Slides',
+  FormApp: 'Forms',
+  GmailApp: 'Gmail',
+  DriveApp: 'Drive',
+  CalendarApp: 'Calendar',
+  GroupsApp: 'Groups',
+  ContactsApp: 'Contacts',
+  SitesApp: 'Sites',
+  ScriptApp: 'Script',
+  DataStudioApp: 'Data_Studio',
+  CardService: 'Card_Service',
+  XmlService: 'XML_Service',
+  ContentService: 'Content',
+};
+
+/**
+ * 名前空間衝突により FQN で格納されているクラス名を path のサービス名から解決する
+ */
+function resolveFqn(className: string, path: string): string | undefined {
+  const potentialFullMatches = Object.keys(classMap).filter((k) =>
+    k.endsWith(`.${className}`),
+  );
+  if (potentialFullMatches.length === 0) {
+    return undefined;
+  }
+
+  const rootService = path.split('.')[0];
+  const inferredNamespace = SERVICE_NAMESPACE_MAP[rootService] ?? rootService;
+
+  if (inferredNamespace) {
+    const exactFqn = `${inferredNamespace}.${className}`;
+    if (classMap[exactFqn]) {
+      return exactFqn;
+    }
+
+    const namespacePrefixMatch = potentialFullMatches.find((k) =>
+      k.startsWith(`${inferredNamespace}.`),
+    );
+    if (namespacePrefixMatch) {
+      return namespacePrefixMatch;
+    }
+  }
+
+  // 推測できない場合は、最も一般的な Spreadsheet 名前空間を優先する
+  const spreadsheetFqn = `Spreadsheet.${className}`;
+  if (classMap[spreadsheetFqn]) {
+    return spreadsheetFqn;
+  }
+
+  return potentialFullMatches[0];
+}
+
 /**
  * 指定されたクラス名のモックオブジェクト（Proxy）を生成する
  * @param className GASのクラス名 (e.g., "SpreadsheetApp", "Sheet")
@@ -17,32 +72,9 @@ export function createMock<T = any>(
 
   // 定義が見つからない場合は FQN での検索を試みる
   if (!classDef) {
-    const potentialFullMatches = Object.keys(classMap).filter((k) =>
-      k.endsWith(`.${className}`),
-    );
-
-    if (potentialFullMatches.length >= 1) {
-      // path からサービス名を推測して優先順位をつける
-      const serviceMatch = path.match(
-        /^(Spreadsheet|Document|Slides|Form|Gmail|Drive|Calendar)App/,
-      );
-      if (serviceMatch) {
-        const serviceName = serviceMatch[1];
-        const fqn = `${serviceName}.${className}`;
-        if (classMap[fqn]) {
-          actualClassName = fqn;
-        } else {
-          actualClassName = potentialFullMatches[0];
-        }
-      } else {
-        // 特殊な推測ができない場合は、Spreadsheet を優先的に探してみる（最も一般的なため）
-        const spreadsheetFqn = `Spreadsheet.${className}`;
-        if (classMap[spreadsheetFqn]) {
-          actualClassName = spreadsheetFqn;
-        } else {
-          actualClassName = potentialFullMatches[0];
-        }
-      }
+    const resolvedFqn = resolveFqn(className, path);
+    if (resolvedFqn) {
+      actualClassName = resolvedFqn;
       classDef = classMap[actualClassName];
     }
   }
@@ -195,33 +227,6 @@ function resolveReturnValue(type: string, path: string): unknown {
     return {};
   }
 
-  // 2. クラスMapに定義がある場合はそのクラスのモックを作成
-  if (classMap[type]) {
-    return createMock(type, path);
-  }
-
-  // 3. FQN での検索 (名前空間衝突回避されたクラス用)
-  // path (e.g. SpreadsheetApp.getActiveSpreadsheet.getRange) から
-  // 適切な名前空間を推測してみる
-  const serviceMatch = path.match(
-    /^(Spreadsheet|Document|Slides|Form|Gmail|Drive|Calendar)App/,
-  );
-  if (serviceMatch) {
-    const serviceName = serviceMatch[1];
-    const fqn = `${serviceName}.${type}`;
-    if (classMap[fqn]) {
-      return createMock(fqn, path);
-    }
-  }
-
-  // 推測できない場合は最初に見つかった FQN を使用
-  const potentialFullMatches = Object.keys(classMap).filter((k) =>
-    k.endsWith(`.${type}`),
-  );
-  if (potentialFullMatches.length >= 1) {
-    return createMock(potentialFullMatches[0], path);
-  }
-
-  // 4. それ以外は汎用的なモックを返す
+  // 2. クラスMap（FQN解決含む）または汎用モックを作成
   return createMock(type, path);
 }

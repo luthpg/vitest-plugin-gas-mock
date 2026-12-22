@@ -71,7 +71,6 @@ const ROOT_PATH_PREFIXES = [
   '.ai/',
   '.github/',
   '.agents/',
-  '.agent/',
 ];
 
 const ROOT_EXACT_FILES = new Set([
@@ -79,7 +78,7 @@ const ROOT_EXACT_FILES = new Set([
   'README.md',
   'package.json',
   'tsconfig.json',
-  'build.config.ts',
+  'tsdown.config.ts',
   'vitest.config.ts',
   'biome.json',
 ]);
