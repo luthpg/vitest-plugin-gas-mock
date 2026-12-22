@@ -4,7 +4,26 @@
  * 値: 返すべき値
  */
 import type { MockInstance } from 'vitest';
-import type { DeepPartial, GasRegistry, Get } from './types';
+import type {
+  DeepPartial,
+  DeepPartialFunction,
+  GasRegistry,
+  Get,
+  OverloadReturnType,
+} from './types';
+
+type MockChainValue<Target> = 0 extends 1 & Target
+  ? // biome-ignore lint/suspicious/noExplicitAny: allow any value when target is any
+    any
+  : // biome-ignore lint/suspicious/noExplicitAny: generic matching requires any
+    Target extends (...args: any[]) => unknown
+    ?
+        | DeepPartialFunction<Target>
+        | DeepPartial<OverloadReturnType<Target>>
+        // biome-ignore lint/suspicious/noExplicitAny: accept any Vitest Mock/MockInstance including ReturnType<typeof vi.fn>
+        | MockInstance<any>
+    : // biome-ignore lint/suspicious/noExplicitAny: allow arbitrary fallback for non-function targets
+      DeepPartial<Target> | any;
 
 /**
  * モックの戻り値をオーバーライドするためのレジストリ
@@ -20,10 +39,7 @@ const overrideRegistry = new Map<string, any>();
  */
 export function mockChain<P extends string, Target = Get<GasRegistry, P>>(
   path: P,
-  value: Target extends (...args: infer Args) => infer R
-    ? // biome-ignore lint/suspicious/noExplicitAny: accept any Vitest Mock/MockInstance including ReturnType<typeof vi.fn>
-      ((...args: Args) => DeepPartial<R>) | DeepPartial<R> | MockInstance<any>
-    : DeepPartial<Target> | any,
+  value: MockChainValue<NoInfer<Target>>,
 ) {
   overrideRegistry.set(path, value);
 }
