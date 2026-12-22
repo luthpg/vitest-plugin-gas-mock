@@ -558,14 +558,168 @@ describe('mockChain type inference', () => {
       ) => {},
     );
 
-    // Leading-rest tuple overloads must terminate cleanly without excessive instantiation depth
+    // Leading-rest tuple overloads must terminate cleanly while preserving element types
     interface LeadingRestOverloaded {
       fn(...args: [...string[], number]): void;
       fn(flag: boolean): void;
     }
+    type LeadingRestFn = NonNullable<DeepPartial<LeadingRestOverloaded>['fn']>;
+    expectTypeOf<Parameters<LeadingRestFn>>().toEqualTypeOf<
+      (string | number | boolean)[]
+    >();
     const leadingRestOk: DeepPartial<LeadingRestOverloaded> = {
       fn: (..._args: (string | number | boolean)[]) => {},
     };
-    void leadingRestOk;
+    const leadingRestExact: DeepPartial<LeadingRestOverloaded> = {
+      fn: (..._args: [...string[], number]) => {},
+    };
+    const leadingRestFlag: DeepPartial<LeadingRestOverloaded> = {
+      fn: (_flag: boolean) => {},
+    };
+    const leadingRestContextual: DeepPartial<LeadingRestOverloaded> = {
+      fn: (first) => {
+        expectTypeOf(first).toEqualTypeOf<string | number | boolean>();
+      },
+    };
+    const leadingRestInvalid: DeepPartial<LeadingRestOverloaded> = {
+      // @ts-expect-error Date is not in the merged leading-rest element union
+      fn: (_a: Date) => {},
+    };
+    void [
+      leadingRestOk,
+      leadingRestExact,
+      leadingRestFlag,
+      leadingRestContextual,
+      leadingRestInvalid,
+    ];
+
+    // Fixed 10 arguments followed by a leading-rest tuple vs boolean
+    interface TenFixedPlusLeadingRestOverloaded {
+      fn(
+        a1: number,
+        a2: number,
+        a3: number,
+        a4: number,
+        a5: number,
+        a6: number,
+        a7: number,
+        a8: number,
+        a9: number,
+        a10: number,
+        ...rest: [...string[], number]
+      ): void;
+      fn(
+        a1: number,
+        a2: number,
+        a3: number,
+        a4: number,
+        a5: number,
+        a6: number,
+        a7: number,
+        a8: number,
+        a9: number,
+        a10: number,
+        flag: boolean,
+      ): void;
+    }
+    const tenFixedLeadingRestOk: DeepPartial<TenFixedPlusLeadingRestOverloaded> =
+      {
+        fn: (
+          _a1: number,
+          _a2: number,
+          _a3: number,
+          _a4: number,
+          _a5: number,
+          _a6: number,
+          _a7: number,
+          _a8: number,
+          _a9: number,
+          _a10: number,
+          ..._rest: [...string[], number]
+        ) => {},
+      };
+    const tenFixedBooleanOk: DeepPartial<TenFixedPlusLeadingRestOverloaded> = {
+      fn: (
+        _a1: number,
+        _a2: number,
+        _a3: number,
+        _a4: number,
+        _a5: number,
+        _a6: number,
+        _a7: number,
+        _a8: number,
+        _a9: number,
+        _a10: number,
+        _flag: boolean,
+      ) => {},
+    };
+    const tenFixedBadRestArg: DeepPartial<TenFixedPlusLeadingRestOverloaded> = {
+      // @ts-expect-error Date is not accepted after the 10 fixed number args
+      fn: (
+        _a1: number,
+        _a2: number,
+        _a3: number,
+        _a4: number,
+        _a5: number,
+        _a6: number,
+        _a7: number,
+        _a8: number,
+        _a9: number,
+        _a10: number,
+        _bad: Date,
+      ) => {},
+    };
+    const tenFixedBadFixedArg: DeepPartial<TenFixedPlusLeadingRestOverloaded> =
+      {
+        // @ts-expect-error 1st fixed parameter must remain number, not string
+        fn: (
+          _a1: string,
+          _a2: number,
+          _a3: number,
+          _a4: number,
+          _a5: number,
+          _a6: number,
+          _a7: number,
+          _a8: number,
+          _a9: number,
+          _a10: number,
+          _flag: boolean,
+        ) => {},
+      };
+    void [
+      tenFixedLeadingRestOk,
+      tenFixedBooleanOk,
+      tenFixedBadRestArg,
+      tenFixedBadFixedArg,
+    ];
+
+    // Optional leading parameters must stay distinct from leading-rest tuples
+    interface OptionalLeadingOverloaded {
+      fn(a?: string, b?: number): void;
+      fn(a: boolean): void;
+      optRest(a?: string, ...rest: number[]): void;
+      optRest(a: boolean): void;
+    }
+    type OptLeadingFn = NonNullable<
+      DeepPartial<OptionalLeadingOverloaded>['fn']
+    >;
+    type OptLeadingRestFn = NonNullable<
+      DeepPartial<OptionalLeadingOverloaded>['optRest']
+    >;
+    expectTypeOf<Parameters<OptLeadingFn>>().toEqualTypeOf<
+      [(string | boolean)?, number?]
+    >();
+    expectTypeOf<Parameters<OptLeadingRestFn>>().toEqualTypeOf<
+      [(string | boolean)?, ...number[]]
+    >();
+    const optLeadingInvalidType: DeepPartial<OptionalLeadingOverloaded> = {
+      // @ts-expect-error Date is not accepted as the first optional parameter
+      fn: (_a: Date) => {},
+    };
+    const optLeadingTooMany: DeepPartial<OptionalLeadingOverloaded> = {
+      // @ts-expect-error OptionalLeadingOverloaded.fn accepts at most 2 parameters
+      fn: (_a: string, _b: number, _extra: boolean) => {},
+    };
+    void [optLeadingInvalidType, optLeadingTooMany];
   });
 });

@@ -58,25 +58,40 @@ type IsPureArray<T extends readonly unknown[]> = [T] extends [readonly []]
         ? true
         : false;
 
-type HasLeadingRest<T extends readonly unknown[]> = [T] extends [readonly []]
+type HasLeadingRest<T extends readonly unknown[]> = [T] extends [never]
   ? false
-  : T extends readonly [unknown, ...unknown[]]
+  : [T] extends [readonly []]
     ? false
-    : T extends readonly [unknown?, ...unknown[]]
+    : T extends readonly [unknown, ...unknown[]]
       ? false
-      : true;
+      : [] extends T
+        ? false
+        : true;
+
+type HasAnyLeadingRest<T extends readonly unknown[]> = true extends (
+  T extends unknown
+    ? HasLeadingRest<T>
+    : never
+)
+  ? true
+  : false;
 
 type HasNonPureArray<T extends readonly unknown[]> = true extends (
   T extends unknown
     ? IsPureArray<T> extends false
-      ? HasLeadingRest<T> extends false
-        ? true
-        : false
+      ? true
       : false
     : never
 )
   ? true
   : false;
+
+type ShouldTerminateRest<T extends readonly unknown[]> =
+  HasAnyLeadingRest<T> extends true
+    ? true
+    : HasNonPureArray<T> extends false
+      ? true
+      : false;
 
 type HeadOfTuple<T extends readonly unknown[]> = T extends readonly [
   infer H,
@@ -103,7 +118,8 @@ type TailOfTuple<T extends readonly unknown[]> = T extends readonly [
 /**
  * 複数オーバーロードの引数タプルユニオンを位置ごとにマージした単一タプルへ畳み込む。
  * 末尾再帰アキュムレータにより任意の有限引数数（11 引数以上含む）の型・必須/任意・長さを保持しつつ、
- * 省略可能な位置は任意要素 `?`、レスト引数（純粋配列・先頭レストタプル）および `any` は無限再帰を防ぎつつ終端させる。
+ * 省略可能な位置は任意要素 `?`、レスト境界（先頭レストタプル・純粋配列のみ）および `any` は
+ * 要素型を保持したまま無限再帰を防ぎつつ終端させる。
  */
 type MergeArgs<
   T extends readonly unknown[],
@@ -115,14 +131,14 @@ type MergeArgs<
       ? Acc
       : Exclude<T, readonly []> extends infer NonEmpty extends
             readonly unknown[]
-        ? HasNonPureArray<NonEmpty> extends true
-          ? [] extends T
+        ? ShouldTerminateRest<NonEmpty> extends true
+          ? [...Acc, ...(NonEmpty extends readonly (infer E)[] ? E : never)[]]
+          : [] extends T
             ? MergeArgs<
                 TailOfTuple<NonEmpty> | [],
                 [...Acc, HeadOfTuple<NonEmpty>?]
               >
             : MergeArgs<TailOfTuple<NonEmpty>, [...Acc, HeadOfTuple<NonEmpty>]>
-          : [...Acc, ...(NonEmpty extends readonly (infer E)[] ? E : never)[]]
         : Acc;
 
 /**
