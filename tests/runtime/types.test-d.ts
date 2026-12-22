@@ -373,4 +373,107 @@ describe('mockChain type inference', () => {
     // @ts-expect-error non-existent method path resolves to never
     mockChain('SpreadsheetApp.nonExistentMethod', 'anything');
   });
+
+  it('should preserve optionality across arity gaps and enforce exact 10-arg finite bounds', () => {
+    // Arity gap [0, 2] (e.g., GmailApp.getInboxThreads(): GmailThread[] / (start, max): GmailThread[])
+    mockChain('GmailApp.getInboxThreads', (start, max) => {
+      expectTypeOf(start).toEqualTypeOf<number | undefined>();
+      expectTypeOf(max).toEqualTypeOf<number | undefined>();
+      return [];
+    });
+    mockChain('GmailApp.getInboxThreads', () => []);
+    mockChain('GmailApp.getInboxThreads', (start: number, max: number) =>
+      start < max ? [] : [],
+    );
+
+    type GmailGetInboxThreads = NonNullable<
+      DeepPartial<GoogleAppsScript.Gmail.GmailApp>['getInboxThreads']
+    >;
+    expectTypeOf<Parameters<GmailGetInboxThreads>>().toEqualTypeOf<
+      [number?, number?]
+    >();
+    const invokeZeroArg = (g: DeepPartial<GoogleAppsScript.Gmail.GmailApp>) =>
+      g.getInboxThreads?.();
+    void invokeZeroArg;
+
+    // Arity gap [1, 3] and rest-parameter optionality
+    interface ArityGapAndRest {
+      gap(id: string): void;
+      gap(id: string, opt1: string, opt2: number): void;
+      optRest(): void;
+      optRest(format: string, ...values: number[]): void;
+    }
+    const gapOk: DeepPartial<ArityGapAndRest> = {
+      gap: (id, opt1, opt2) => {
+        expectTypeOf(id).toEqualTypeOf<string>();
+        expectTypeOf(opt1).toEqualTypeOf<string | undefined>();
+        expectTypeOf(opt2).toEqualTypeOf<number | undefined>();
+      },
+      optRest: (format, ...values) => {
+        expectTypeOf(format).toEqualTypeOf<string | undefined>();
+        expectTypeOf(values).toEqualTypeOf<number[]>();
+      },
+    };
+    void gapOk;
+
+    // Exact 10-argument overloaded function must not fall back to unknown[] and accept an 11th required arg
+    interface TenArgsOverloaded {
+      fn(
+        a1: string,
+        a2: number,
+        a3: number,
+        a4: number,
+        a5: number,
+        a6: number,
+        a7: number,
+        a8: number,
+        a9: number,
+        a10: number,
+      ): void;
+      fn(
+        a1: number,
+        a2: number,
+        a3: number,
+        a4: number,
+        a5: number,
+        a6: number,
+        a7: number,
+        a8: number,
+        a9: number,
+        a10: number,
+      ): void;
+    }
+
+    const tenArgsOk: DeepPartial<TenArgsOverloaded> = {
+      fn: (
+        _a1: string,
+        _a2: number,
+        _a3: number,
+        _a4: number,
+        _a5: number,
+        _a6: number,
+        _a7: number,
+        _a8: number,
+        _a9: number,
+        _a10: number,
+      ) => {},
+    };
+    const tenArgsTooMany: DeepPartial<TenArgsOverloaded> = {
+      // @ts-expect-error 10-argument overloaded function must reject an 11th required parameter
+      fn: (
+        _a1: string,
+        _a2: number,
+        _a3: number,
+        _a4: number,
+        _a5: number,
+        _a6: number,
+        _a7: number,
+        _a8: number,
+        _a9: number,
+        _a10: number,
+        _extra11: Date,
+      ) => {},
+    };
+    void [tenArgsOk, tenArgsTooMany];
+  });
 });

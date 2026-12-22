@@ -21,6 +21,8 @@ Vitest plugin to mock Google Apps Script (GAS) environment.
 pnpm add -D @ciderjs/vitest-plugin-gas-mock
 ```
 
+> **Requirements**: Vitest `^4 || ^5`, TypeScript `>= 5.4` (`mockChain` uses the built-in `NoInfer` utility type).
+
 ## Setup
 
 Add the plugin to your `vitest.config.ts`:

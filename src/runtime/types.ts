@@ -94,19 +94,18 @@ type TailOfTuple<T extends readonly unknown[]> = T extends readonly [
  * 複数オーバーロードの引数タプルユニオンを位置ごとにマージした単一タプルへ畳み込む。
  * 省略可能な位置は任意要素 `?` とし、レスト引数（純粋配列）は無限再帰を防ぎつつ終端させる。
  */
-type MergeArgs<
-  T extends readonly unknown[],
-  Depth extends unknown[] = [],
-> = Depth['length'] extends 10
-  ? unknown[]
-  : [Exclude<T, readonly []>] extends [never]
-    ? []
+type MergeArgs<T extends readonly unknown[], Depth extends unknown[] = []> = [
+  Exclude<T, readonly []>,
+] extends [never]
+  ? []
+  : Depth['length'] extends 10
+    ? unknown[]
     : Exclude<T, readonly []> extends infer NonEmpty extends readonly unknown[]
       ? HasNonPureArray<NonEmpty> extends true
         ? [] extends T
           ? [
               HeadOfTuple<NonEmpty>?,
-              ...MergeArgs<TailOfTuple<NonEmpty>, [...Depth, 0]>,
+              ...MergeArgs<TailOfTuple<NonEmpty> | [], [...Depth, 0]>,
             ]
           : [
               HeadOfTuple<NonEmpty>,
