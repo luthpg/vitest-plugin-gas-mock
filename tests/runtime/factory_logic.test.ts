@@ -152,4 +152,46 @@ describe('factory logic (mocked)', () => {
     expect(values[0].length).toBe(1);
     expect(typeof values[0][0]).toBe('object');
   });
+
+  it('should resolve colliding FQN classes by service namespace and fall back to Spreadsheet', async () => {
+    vi.doMock('../../src/runtime/loader', () => ({
+      __esModule: true,
+      classMap: {
+        'Spreadsheet.Group': {
+          k: 'c',
+          m: { isCollapsed: { rt: 'boolean' } },
+        },
+        'Groups.Group': {
+          k: 'c',
+          m: { hasUser: { rt: 'boolean' } },
+        },
+        'Forms.Item': {
+          k: 'c',
+          m: { getTitle: { rt: 'string' } },
+        },
+        'Drive.Schema.File': {
+          k: 'c',
+          m: { getId: { rt: 'string' } },
+        },
+      },
+    }));
+
+    const { createMock } = await import('../../src/runtime/factory');
+
+    const groupMock = createMock('Group', 'GroupsApp.getGroupByEmail') as any;
+    expect(groupMock.hasUser('a@example.com')).toBe(false);
+    expect(groupMock.isCollapsed).toBeUndefined();
+
+    const formItemMock = createMock('Item', 'FormApp.openById.getItems') as any;
+    expect(formItemMock.getTitle()).toBe('');
+
+    const driveFileMock = createMock('File', 'Drive.Files.get') as any;
+    expect(driveFileMock.getId()).toBe('');
+
+    const fallbackGroupMock = createMock(
+      'Group',
+      'UnknownPath.getGroup',
+    ) as any;
+    expect(fallbackGroupMock.isCollapsed()).toBe(false);
+  });
 });
