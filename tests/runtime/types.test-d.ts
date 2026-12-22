@@ -475,5 +475,97 @@ describe('mockChain type inference', () => {
       ) => {},
     };
     void [tenArgsOk, tenArgsTooMany];
+
+    // 11-argument overloaded function must preserve exact 11th parameter type and arity
+    interface ElevenArgsOverloaded {
+      fn(
+        a1: string,
+        a2: number,
+        a3: number,
+        a4: number,
+        a5: number,
+        a6: number,
+        a7: number,
+        a8: number,
+        a9: number,
+        a10: number,
+        a11: number,
+      ): void;
+      fn(
+        a1: number,
+        a2: number,
+        a3: number,
+        a4: number,
+        a5: number,
+        a6: number,
+        a7: number,
+        a8: number,
+        a9: number,
+        a10: number,
+        a11: number,
+      ): void;
+    }
+
+    mockChain<'custom11', ElevenArgsOverloaded['fn']>(
+      'custom11',
+      (
+        _a1: string,
+        _a2: number,
+        _a3: number,
+        _a4: number,
+        _a5: number,
+        _a6: number,
+        _a7: number,
+        _a8: number,
+        _a9: number,
+        _a10: number,
+        _a11: number,
+      ) => {},
+    );
+    mockChain<'custom11', ElevenArgsOverloaded['fn']>(
+      'custom11',
+      // @ts-expect-error 11th parameter must be number, not Date
+      (
+        _a1: string,
+        _a2: number,
+        _a3: number,
+        _a4: number,
+        _a5: number,
+        _a6: number,
+        _a7: number,
+        _a8: number,
+        _a9: number,
+        _a10: number,
+        _a11: Date,
+      ) => {},
+    );
+    mockChain<'custom11', ElevenArgsOverloaded['fn']>(
+      'custom11',
+      // @ts-expect-error 11-argument overloaded function must reject a 12th required parameter
+      (
+        _a1: string,
+        _a2: number,
+        _a3: number,
+        _a4: number,
+        _a5: number,
+        _a6: number,
+        _a7: number,
+        _a8: number,
+        _a9: number,
+        _a10: number,
+        _a11: number,
+        _a12: boolean,
+      ) => {},
+    );
+
+    // Leading-rest tuple overloads must terminate cleanly without excessive instantiation depth
+    interface LeadingRestOverloaded {
+      fn(...args: [...string[], number]): void;
+      fn(flag: boolean): void;
+    }
+    const leadingRestOk: DeepPartial<LeadingRestOverloaded> = {
+      fn: (..._args: (string | number | boolean)[]) => {},
+    };
+    void leadingRestOk;
   });
 });

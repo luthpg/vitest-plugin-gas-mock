@@ -58,10 +58,20 @@ type IsPureArray<T extends readonly unknown[]> = [T] extends [readonly []]
         ? true
         : false;
 
+type HasLeadingRest<T extends readonly unknown[]> = [T] extends [readonly []]
+  ? false
+  : T extends readonly [unknown, ...unknown[]]
+    ? false
+    : T extends readonly [unknown?, ...unknown[]]
+      ? false
+      : true;
+
 type HasNonPureArray<T extends readonly unknown[]> = true extends (
   T extends unknown
     ? IsPureArray<T> extends false
-      ? true
+      ? HasLeadingRest<T> extends false
+        ? true
+        : false
       : false
     : never
 )
@@ -92,27 +102,28 @@ type TailOfTuple<T extends readonly unknown[]> = T extends readonly [
 
 /**
  * 複数オーバーロードの引数タプルユニオンを位置ごとにマージした単一タプルへ畳み込む。
- * 省略可能な位置は任意要素 `?` とし、レスト引数（純粋配列）は無限再帰を防ぎつつ終端させる。
+ * 末尾再帰アキュムレータにより任意の有限引数数（11 引数以上含む）の型・必須/任意・長さを保持しつつ、
+ * 省略可能な位置は任意要素 `?`、レスト引数（純粋配列・先頭レストタプル）および `any` は無限再帰を防ぎつつ終端させる。
  */
-type MergeArgs<T extends readonly unknown[], Depth extends unknown[] = []> = [
-  Exclude<T, readonly []>,
-] extends [never]
-  ? []
-  : Depth['length'] extends 10
-    ? unknown[]
-    : Exclude<T, readonly []> extends infer NonEmpty extends readonly unknown[]
-      ? HasNonPureArray<NonEmpty> extends true
-        ? [] extends T
-          ? [
-              HeadOfTuple<NonEmpty>?,
-              ...MergeArgs<TailOfTuple<NonEmpty> | [], [...Depth, 0]>,
-            ]
-          : [
-              HeadOfTuple<NonEmpty>,
-              ...MergeArgs<TailOfTuple<NonEmpty>, [...Depth, 0]>,
-            ]
-        : (NonEmpty extends readonly (infer E)[] ? E : never)[]
-      : never;
+type MergeArgs<
+  T extends readonly unknown[],
+  Acc extends readonly unknown[] = [],
+> =
+  IsAny<T> extends true
+    ? [...Acc, ...unknown[]]
+    : [Exclude<T, readonly []>] extends [never]
+      ? Acc
+      : Exclude<T, readonly []> extends infer NonEmpty extends
+            readonly unknown[]
+        ? HasNonPureArray<NonEmpty> extends true
+          ? [] extends T
+            ? MergeArgs<
+                TailOfTuple<NonEmpty> | [],
+                [...Acc, HeadOfTuple<NonEmpty>?]
+              >
+            : MergeArgs<TailOfTuple<NonEmpty>, [...Acc, HeadOfTuple<NonEmpty>]>
+          : [...Acc, ...(NonEmpty extends readonly (infer E)[] ? E : never)[]]
+        : Acc;
 
 /**
  * メソッド構文による双変コールバック型。
