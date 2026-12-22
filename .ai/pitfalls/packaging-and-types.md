@@ -14,12 +14,19 @@
 - **理由**: TypeScript では関数も配列も `extends object` を満たすためメソッド型が消失し、また `readonly` を落とすと `readonly string[]` を渡す `mockChain` 呼び出しが型エラーになるため。
 - **参照**: [`src/runtime/types.ts`](../../src/runtime/types.ts), [`tests/runtime/types.test-d.ts`](../../tests/runtime/types.test-d.ts)
 
-### TypeScript 7 + `unbuild` で `rollup-plugin-dts` が失敗する
+### オーバーロード関数の `infer` が末尾シグネチャのみを拾う / 関数ユニオン化で `TS7006` が出る
 
-- **NG**: `typescript@^7` のみインストールして `unbuild -c` を実行する。
-- **OK**: `devDependencies` に `@typescript/typescript6` を維持する。
-- **理由**: TypeScript 7 には JS 版 Compiler API が同梱されず、`rollup-plugin-dts` が `@typescript/typescript6` へフォールバックする必要があるため。
-- **参照**: [`package.json`](../../package.json), [`build.config.ts`](../../build.config.ts)
+- **NG**: `T extends (...args: infer A) => infer R` のみで GAS メソッドを推論する、またはオーバーロードを単純な関数ユニオン `((...A1) => R1) | ((...A2) => R2)` に展開する。
+- **OK**: `OverloadTuples<T>` で全オーバーロード（最大 10）を抽出し、単一シグネチャは従来通り保持、複数オーバーロード時は位置別マージタプル＋双変メソッド型（`BivariantCallback`）に変換する。また `mockChain` では `NoInfer<Target>` を用いて `value` からの逆推論を防ぐ。
+- **理由**: TypeScript の `infer` は最後のオーバーロードしか拾えず `Group.hasUser` や `Sheet.getRange` で `TS2345` になり、一方で関数ユニオン化すると引数長の異なる `UrlFetchApp.fetch` 等で型注釈なしコールバックが `TS7006` になるため。
+- **参照**: [`src/runtime/types.ts`](../../src/runtime/types.ts), [`src/runtime/helpers.ts`](../../src/runtime/helpers.ts)
+
+### `tsdown` 移行時の `map.json` インライン化・`overrideRegistry` 複製・`.d.ts` 欠落
+
+- **NG**: `tsdown` で `generated/map.json` を外部化せずバンドルする、CJS のコード分割を無効化する、または `dist/*.d.mts` のみ生成して `dist/*.d.ts` を欠落させる。
+- **OK**: `external-map-json` プラグイン＋`deps.neverBundle`＋`copy` で `dist/runtime/map.json` を外部化し、デフォルトのコード分割で `index` / `setup` 間の `overrideRegistry` 共有チャンクを維持し、`onSuccess` で互換 `.d.ts` を出力する（`typescript@^7.1.2` により `@typescript/typescript6` 不要で `tsgo` 生成可能）。
+- **理由**: `map.json`（約 930 KB）が ESM/CJS 両方に重複埋め込みされ、`overrideRegistry` が分裂すると `mockChain` が機能せず、`dist/index.d.ts` 欠落で `package.json` `exports` 契約が壊れるため。
+- **参照**: [`package.json`](../../package.json), [`tsdown.config.ts`](../../tsdown.config.ts)
 
 ### ビルド成果物への `vitest` ランタイム依存混入・tarball 汚染
 

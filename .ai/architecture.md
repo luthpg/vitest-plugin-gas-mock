@@ -32,11 +32,11 @@ src/
 
 1. **マップ生成 (`pnpm generate`)**:
    - `jiti ./generator/index.ts` が `node_modules/@types/google-apps-script/**/*.d.ts` を解析し、`generated/map.json` を生成する。
-2. **バンドル (`unbuild -c` / [`build.config.ts`](../build.config.ts))**:
-   - エントリ: `src/index.ts`, `src/setup.ts`
-   - 出力形式: ESM (`.mjs`), CJS (`.cjs`), 型定義 (`.d.ts`, `.d.mts`, `.d.cts`)
-   - エイリアス: `../../generated/map.json` → `./map.json`（`externals` に `vitest`, `./map.json` を指定）
-   - `build:done` フック: `generated/map.json` を `dist/runtime/map.json` へコピーする。
+2. **バンドル (`tsdown` / [`tsdown.config.ts`](../tsdown.config.ts))**:
+   - エントリ: `src/index.ts`, `src/setup.ts`（両エントリ間で `helpers.ts` の `overrideRegistry` を共有チャンク化）
+   - 出力形式: ESM (`.mjs`), CJS (`.cjs`), 型定義 (`.d.mts`, `.d.cts`, 互換 `.d.ts` — `typescript@7.1+` ネイティブ `tsgo` バックエンド)
+   - 外部化: `vitest` と `./runtime/map.json` を `deps.neverBundle` に指定し、`external-map-json` プラグインで `../../generated/map.json` → `./runtime/map.json` に書き換える。
+   - `copy` オプション: `generated/map.json` を `dist/runtime/map.json` へコピーする。
 
 ## 対応ランタイム
 

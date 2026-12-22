@@ -14,14 +14,15 @@
 - Vitest プラグインを返す。`config` フックで `test.setupFiles` に同梱の `setup` ファイルパスを自動追加する。
 - 既存の `setupFiles`（文字列または配列）を破壊せず末尾に追加する。
 
-### `mockChain<P extends string, Target = Get<GasRegistry, P>>(path: P, value: ...): void`
+### `mockChain<P extends string, Target = Get<GasRegistry, P>>(path: P, value: MockChainValue<NoInfer<Target>>): void`
 
 - 指定したドット区切りパス（例: `'SpreadsheetApp.getActiveSpreadsheet.getSheetByName'`）のメソッド戻り値をオーバーライドする。
-- `Target` が関数型 `(...args: infer Args) => infer R` の場合、`value` は以下のいずれかを受け入れる：
-  1. 動的コールバック: `(...args: Args) => DeepPartial<R>`
-  2. 静的戻り値: `DeepPartial<R>`
+- `NoInfer<Target>`（TypeScript 5.4+ 組み込み）により、`value` 引数からの意図しない `Target` 逆推論を防止する。
+- `Target` が関数型の場合、`value` は以下のいずれかを受け入れる：
+  1. 動的コールバック: `DeepPartialFunction<Target>`（単一シグネチャは厳密な反変 `(...args: Args) => DeepPartial<R>`、複数オーバーロードは最大 10 シグネチャを位置別マージした双変シグネチャ）
+  2. 静的戻り値: `DeepPartial<OverloadReturnType<Target>>`（全オーバーロードの戻り値型ユニオン）
   3. Vitest モック関数: `MockInstance<any>`（`vi.fn()`, `ReturnType<typeof vi.fn>`, `vi.spyOn()` 等）
-- `Target` が `GasRegistry` に存在しない場合でも第 2 型引数で明示指定可能。
+- `Target` が `GasRegistry` に存在しない場合でも第 2 型引数で明示指定可能。パス不正で `Target = never` となる場合は型エラーとする。
 
 ### `clearMocks(): void`
 
@@ -31,11 +32,12 @@
 
 - **`GasRegistry`**: 主要 GAS グローバルサービス（`SpreadsheetApp`, `DriveApp`, `UrlFetchApp`, `ScriptApp`, `MailApp`, `Session`, `Logger`, `HtmlService`, `ContentService`, `PropertiesService`, `CacheService`, `LockService`, `Utilities` 等）および `@types/google-apps-script` に存在する Advanced Services をマッピングするインターフェース。
 - **`DeepPartial<T>`**:
-  - 関数型は引数型を保持し戻り値型に再帰的に `DeepPartial` を適用する（`{}` に潰さない）。
+  - 単一シグネチャ関数は引数型（反変性・パラメータ名）をそのまま保持し、戻り値型に再帰的に `DeepPartial` を適用する（`{}` に潰さない）。
+  - 複数オーバーロードを持つ関数（最大 10 シグネチャ、GAS 実最大 8）は、引数を位置ごとにユニオン＋任意化＋レスト引数終端した単一の双変メソッド型へ畳み込み、戻り値型は全オーバーロードの戻り値型ユニオンへ `DeepPartial` を適用する。これにより個別オーバーロード指定（例: `Group.hasUser` の `(email: string) => boolean`）と型注釈なしコールバックの文脈型推論（`TS7006` 回避）を両立する（トレードオフとして、異アリティ間で個別定義にない交差引数組合せは許容されるが、位置ごとの不正型・引数超過・戻り値不一致は検出される）。
   - 可変配列は `DeepPartial<U>[]`、`readonly` 配列は `readonly DeepPartial<U>[]` として配列型と `readonly` 属性を維持する。
-  - `Date` はそのまま `Date` を維持する。
+  - `Date` はそのまま `Date` を維持し、`any` / `never` は安全に短絡する。
   - 一般オブジェクトは全プロパティをオプショナルかつ再帰的に `DeepPartial` 化する。
-- **`Get<T, P>`**: 各セグメント解決時に `NonNullable<T>` を適用し、`| undefined` を持つ Advanced Services や nullable チェーンも安全に解決する。
+- **`Get<T, P>`**: ユニオン分配と `NonNullable<T>` を適用し、`| undefined` を持つ Advanced Services や異戻り値オーバーロード（例: `Drive_v2.Files.get` の `File | string`）を含むメソッドチェーンも安全に解決する。
 
 ## 非推奨・破壊的変更ポリシー
 

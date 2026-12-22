@@ -98,6 +98,9 @@ The `mockChain` helper provides strict type inference:
 - **Path Validation**: The path string (e.g., `'SpreadsheetApp.getActiveSpreadsheet'`) is validated against GAS types.
 - **Callback Arguments**: Arguments in the callback function are automatically typed.
 - **Return Type**: The return value is checked against the expected GAS type (supports `DeepPartial` for easier mocking).
+- **Overloaded GAS Methods**: Methods with multiple overloads (e.g., `Group.hasUser(email: string)` / `Group.hasUser(user: User)`, `Sheet.getRange(...)`, `UrlFetchApp.fetch(...)`) are supported both directly in `mockChain` and inside `DeepPartial` return objects (up to 10 overloads).
+  - For overloaded methods, parameters are merged positionally into a single bivariant signature (e.g., `Sheet.getRange` becomes `(rowOrA1: string | number, col?: number, numRows?: number, numColumns?: number) => DeepPartial<Range>`). This allows writing a callback for any individual overload (such as `hasUser: (email: string) => ...`) while preserving contextual typing for unannotated parameters (such as `(url) => ...` without `TS7006`).
+  - _Note on trade-off_: Because overloaded parameters are merged positionally, cross-overload parameter combinations that do not belong to a single overload (for example, `(a1: string, col: number)` on `Sheet.getRange`) are permitted, while invalid per-position types, excess required arguments, and mismatched return types are still rejected. Single-signature methods keep strict contravariant parameter checking.
 
 ## How it works
 

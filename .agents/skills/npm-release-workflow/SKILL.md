@@ -27,7 +27,7 @@ description: Pre-release verification, tarball hygiene check, and tag-based npm 
    pnpm pack:check
    ```
 
-   - `dist/` と `package.json` / `README.md` / `LICENSE` のみが含まれ、`.ai/`, `.agents/`, `.agent/`, `AGENTS.md`, `scripts/`, `tests/`, `generator/`, `.docs/` が混入していないこと。
+   - `dist/` と `package.json` / `README.md` / `LICENSE` のみが含まれ、`.ai/`, `.agents/`, `AGENTS.md`, `scripts/`, `tests/`, `generator/`, `.docs/` が混入していないこと。
 
 ## 2. タグ公開（[`.github/workflows/publish.yml`](../../../.github/workflows/publish.yml)）
 

@@ -98,7 +98,7 @@ const RULES = [
     severity: 'REQUIRED',
     match: (file) =>
       /^tsconfig.*\.json$/.test(file) ||
-      ['build.config.ts', 'vitest.config.ts', 'biome.json'].includes(file),
+      ['tsdown.config.ts', 'vitest.config.ts', 'biome.json'].includes(file),
     docs: ['.ai/invariants.md', '.ai/pitfalls/packaging-and-types.md'],
   },
   {

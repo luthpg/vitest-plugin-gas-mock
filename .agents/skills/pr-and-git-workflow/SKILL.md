@@ -20,7 +20,7 @@ description: Branching, Conventional Commits, PR creation, and review response w
 - 形式: `<type>(<optional-scope>): <summary>`
   - 例: `fix(types): support Vitest 5 MockInstance and fix DeepPartial`
   - 例: `chore(ai): bootstrap AI knowledge base and doc-sync gates`
-- Windows PowerShell 環境では git コマンドを連結せず 1 コマンドずつ実行する（既存 [`.agent/skills/commit-msg/SKILL.md`](../../../.agent/skills/commit-msg/SKILL.md) も参照）。
+- Windows PowerShell 環境では git コマンドを連結せず 1 コマンドずつ実行する。
 
 ## 3. コミット前・プッシュ前ゲート
 

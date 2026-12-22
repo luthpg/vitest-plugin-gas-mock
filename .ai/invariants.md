@@ -3,7 +3,7 @@
 ## 1. Public API & SemVer 契約
 
 - [`package.json`](../package.json) の `exports`（`.` および `./setup`）と公開関数（`mockGas`, `mockChain`, `clearMocks`）のシグネチャを破壊的に変更しない。
-- `mockChain` は静的値・動的コールバック・Vitest `MockInstance<any>` の 3 形式すべてを受け入れ続け、通常のコールバック型推論と `DeepPartial` 戻り値型チェックを壊さない。
+- `mockChain` は静的値・動的コールバック・Vitest `MockInstance<any>` の 3 形式すべてを受け入れ続け、単一シグネチャの反変チェック・オーバーロード GAS メソッド（`Group.hasUser`, `Sheet.getRange`, `UrlFetchApp.fetch` 等）の文脈型推論・`DeepPartial` 戻り値型チェック・不正パス拒否を壊さない。
 - 破壊的変更が必要な場合は、ユーザー合意・メジャーバージョン計画・移行手順の明文化を先に行う。
 
 ## 2. パッケージング・型整合性
@@ -11,14 +11,14 @@
 - `package.json` の `exports` 各エントリは必ず `"types"` を先頭に配置し、`"import"` / `"require"` を後続に置く。
 - `dist/index.mjs` および `dist/index.cjs` に `vitest` へのランタイム import を増やさない（型は必ず `import type` を使用）。
 - `src/` 内で非標準パスエイリアス（`@/*` 等）を使わず、相対パスで自己完結させる。
-- [`build.config.ts`](../build.config.ts) の `build:done` フックにより `dist/runtime/map.json` が必ず生成・同梱される状態を維持する。
+- [`tsdown.config.ts`](../tsdown.config.ts) により `dist/runtime/map.json` の外部化・コピーおよび `dist/index.{mjs,cjs}` と `dist/setup.{mjs,cjs}` 間の `overrideRegistry` 共有チャンクが維持されること。
+- [`tsdown.config.ts`](../tsdown.config.ts) により `dist/index.{d.ts,d.mts,d.cts}` および `dist/setup.{d.ts,d.mts,d.cts}` が `typescript@7.1+` ネイティブ（`tsgo` バックエンド）で生成されること。
 - [`src/runtime/types.ts`](../src/runtime/types.ts) の先頭 `/// <reference types="google-apps-script" />` を維持し、TypeScript 7 および `vitest --typecheck` 下で `GoogleAppsScript` 名前空間が解決できるようにする。
-- `typescript@7` と `unbuild` (`rollup-plugin-dts`) の組み合わせを維持する間は `devDependencies` に `@typescript/typescript6` を保持する。
 
 ## 3. Tarball クリーン性（公開物汚染禁止）
 
 - [`package.json`](../package.json) の `"files": ["dist"]` を SSoT として維持する。
-- `AGENTS.md`, `.ai/`, `.agents/`, `.agent/`, `scripts/`, `tests/`, `generator/`, `.docs/` が `npm pack --dry-run` の出力に一切含まれないこと。
+- `AGENTS.md`, `.ai/`, `.agents/`, `scripts/`, `tests/`, `generator/`, `.docs/` が `npm pack --dry-run` の出力に一切含まれないこと。
 
 ## 4. グローバル汚染防止・安全性
 
