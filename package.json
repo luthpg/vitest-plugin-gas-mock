@@ -1,6 +1,6 @@
 {
   "name": "@ciderjs/vitest-plugin-gas-mock",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Vitest plugin to mock Google Apps Script environment",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
