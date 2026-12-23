@@ -1,26 +1,38 @@
 {
   "name": "@ciderjs/vitest-plugin-gas-mock",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Vitest plugin to mock Google Apps Script environment",
-  "main": "dist/index.mjs",
-  "types": "dist/index.d.ts",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./setup": {
-      "types": "./dist/setup.d.ts",
-      "import": "./dist/setup.mjs",
-      "require": "./dist/setup.cjs"
+      "import": {
+        "types": "./dist/setup.d.mts",
+        "default": "./dist/setup.mjs"
+      },
+      "require": {
+        "types": "./dist/setup.d.cts",
+        "default": "./dist/setup.cjs"
+      }
     }
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "all-checks": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "all-checks": "pnpm run ci",
+    "ci": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build",
     "lint": "biome ci",
     "check": "biome check --write",
     "typecheck": "tsc --noEmit",
@@ -46,13 +58,14 @@
   "bugs": {
     "url": "https://github.com/luthpg/vitest-plugin-gas-mock/issues"
   },
-  "packageManager": "pnpm@10.28.2",
+  "packageManager": "pnpm@12.30.1",
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@types/google-apps-script": "^2.0.19",
     "@types/node": "^26.6.12",
-    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "jiti": "^2.7.0",
+    "publint": "^0.3.25",
     "ts-morph": "^28.0.0",
     "tsdown": "^0.23.11",
     "typescript": "^7.1.2",

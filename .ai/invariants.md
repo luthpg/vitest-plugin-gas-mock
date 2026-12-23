@@ -8,7 +8,7 @@
 
 ## 2. パッケージング・型整合性
 
-- `package.json` の `exports` 各エントリは必ず `"types"` を先頭に配置し、`"import"` / `"require"` を後続に置く。
+- `package.json` の `exports` 各エントリは `import` / `require` ごとに `"types"`（`.d.mts` / `.d.cts`）を先頭に配置し、`"default"` を後続に置く（[`tsdown.config.ts`](../tsdown.config.ts) の `publint: true` でビルド時に検証）。
 - `dist/index.mjs` および `dist/index.cjs` に `vitest` へのランタイム import を増やさない（型は必ず `import type` を使用）。
 - `src/` 内で非標準パスエイリアス（`@/*` 等）を使わず、相対パスで自己完結させる。
 - [`tsdown.config.ts`](../tsdown.config.ts) により `dist/runtime/map.json` の外部化・コピーおよび `dist/index.{mjs,cjs}` と `dist/setup.{mjs,cjs}` 間の `overrideRegistry` 共有チャンクが維持されること。
@@ -27,5 +27,6 @@
 
 ## 5. CI/CD・リリース整合性
 
-- PR / `main` push 検証（[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)）は Node.js 24.x / 26.x で実行し、`actions/checkout` に `fetch-depth: 0` を設定した上で `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm check:knowledge`, `pnpm check:doc-sync -- --base ... --ci` を通過させる。
-- リリースワークフロー（[`.github/workflows/publish.yml`](../.github/workflows/publish.yml)）は Node.js 24.x で実行し、タグ名と `package.json` `version` の一致確認、`npm publish --provenance --access public`、最小権限（`contents: read`, `id-token: write`）を維持する。
+- PR / `main` push 検証（[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)）は Node.js 24.x / 26.x で実行し、`actions/checkout` に `fetch-depth: 0` を設定した上で `pnpm run ci`（`lint` / `typecheck` / `test` / `build`）、tarball クリーン性検証（Node.js 24）、`pnpm check:knowledge`、`pnpm check:doc-sync -- --base ... --ci` を通過させる。
+- リリースワークフロー（[`.github/workflows/publish.yml`](../.github/workflows/publish.yml)）は Node.js 24.x で実行し、タグ名と `package.json` `version` の一致確認、`npm publish --provenance --access public --ignore-scripts`（プレリリースは `--tag next`）、最小権限（`contents: read`, `id-token: write`）を維持する。
+- GitHub Actions の外部アクション参照は `gh actions-lock`（[`.github/workflows/actions.lock`](../.github/workflows/actions.lock)）でコミット SHA にピン留めする。
