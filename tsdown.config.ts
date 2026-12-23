@@ -9,6 +9,7 @@ export default defineConfig({
   clean: true,
   dts: true,
   fixedExtension: true,
+  publint: true,
   deps: {
     neverBundle: ['vitest', './runtime/map.json'],
   },
