@@ -14,9 +14,9 @@
 - **理由**: サポート外 Node での実行時エラーや、意図しないバージョンの npm 誤公開を防ぐため。
 - **参照**: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`.github/workflows/publish.yml`](../../.github/workflows/publish.yml)
 
-### リリースワークフローの権限過剰・Provenance 欠落・lint 未検証
+### リリースワークフローの権限過剰・Provenance 欠落・アクション未ピン留め
 
-- **NG**: `publish.yml` に不要な書き込み権限を付与する、`--provenance` を外す、または PR CI で `pnpm lint` を回さずリリース時の `all-checks` で初めて落とす。
-- **OK**: `permissions` は `contents: read` / `id-token: write` に限定し、`npm publish --provenance --access public` を維持し、PR CI でも `pnpm lint` を必須実行する。
-- **理由**: サプライチェーンセキュリティ（OIDC Provenance）と最小権限原則を守り、リリース失敗を事前に防ぐため。
-- **参照**: [`.github/workflows/publish.yml`](../../.github/workflows/publish.yml), [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
+- **NG**: `publish.yml` に不要な書き込み権限を付与する、`--provenance` / `--ignore-scripts` を外す、外部アクションをタグ参照のまま放置する、または PR CI で `pnpm run ci` を回さずリリース時に初めて落とす。
+- **OK**: `permissions` は `contents: read` / `id-token: write` に限定し、`npm publish --provenance --access public --ignore-scripts`（プレリリースは `--tag next`）を維持する。外部アクションは `gh actions-lock`（[`.github/workflows/actions.lock`](../../.github/workflows/actions.lock)）で SHA ピン留めし、PR CI でも `pnpm run ci` と tarball クリーン性検証を必須実行する。
+- **理由**: サプライチェーンセキュリティ（OIDC Provenance・SHA ピン留め）と最小権限原則を守り、リリース失敗を事前に防ぐため。
+- **参照**: [`.github/workflows/publish.yml`](../../.github/workflows/publish.yml), [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`.github/workflows/actions.lock`](../../.github/workflows/actions.lock)
