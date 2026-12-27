@@ -97,4 +97,86 @@ describe('factory integration', () => {
     ) as any;
     expect(slidesGroup.getTitle()).toBe('');
   });
+
+  test('should resolve Base, Add-on, and Advanced Service FQN collisions accurately', () => {
+    // Session -> Base.User (not AdminDirectory.Schema.User or Drive.User)
+    const activeUser = createMock('Session', 'Session').getActiveUser();
+    expect(activeUser.getEmail()).toBe('');
+    expect(activeUser.getUserLoginId()).toBe('');
+    expect(activeUser.getPhotoUrl).toBeUndefined();
+
+    // Browser -> Base.Browser (not Dfareporting.Schema.Browser)
+    const browser = createMock('Browser', 'Browser') as any;
+    expect(browser.msgBox('Hello')).toBe('');
+    expect(browser.inputBox('Prompt')).toBe('');
+
+    // AddOnsResponseService.newAction -> AddOns_Response_Service.Action vs CardService.newAction -> Card_Service.Action
+    const addOnAction = createMock(
+      'AddOnsResponseService',
+      'AddOnsResponseService',
+    ).newAction();
+    expect(typeof addOnAction.addNavigation).toBe('function');
+    expect(addOnAction.setFunctionName).toBeUndefined();
+
+    const cardAction = createMock('CardService', 'CardService').newAction();
+    expect(typeof cardAction.setFunctionName).toBe('function');
+    expect(cardAction.addNavigation).toBeUndefined();
+
+    // Drive (v3) vs Drive_v2 (v2) vs DriveApp (Standard)
+    const driveV3 = createMock('Drive', 'Drive') as any;
+    expect(typeof driveV3.Files.create).toBe('function');
+    expect(driveV3.Files.insert).toBeUndefined();
+    const driveV3File = driveV3.Files.get('id');
+    expect(driveV3File.createdTime).toBe('');
+    expect(driveV3File.addEditor).toBeUndefined();
+
+    const driveV2 = createMock('Drive_v2', 'Drive_v2') as any;
+    expect(typeof driveV2.Files.insert).toBe('function');
+    expect(driveV2.Files.create).toBeUndefined();
+    const driveV2File = driveV2.Files.get('id');
+    expect(driveV2File.alternateLink).toBe('');
+    expect(driveV2File.addEditor).toBeUndefined();
+
+    const driveAppFile = createMock('DriveApp', 'DriveApp').getFileById('id');
+    expect(typeof driveAppFile.addEditor).toBe('function');
+    expect(driveAppFile.getName()).toBe('');
+
+    // Slides (Advanced) vs SlidesApp (Standard)
+    const slidesPres = createMock('Slides', 'Slides').Presentations.get('p-1');
+    expect(slidesPres.presentationId).toBe('');
+    expect(slidesPres.appendSlide).toBeUndefined();
+
+    const slidesAppPres = createMock(
+      'SlidesApp',
+      'SlidesApp',
+    ).getActivePresentation();
+    expect(typeof slidesAppPres.appendSlide).toBe('function');
+
+    // Calendar (Advanced) vs CalendarApp (Standard)
+    const calSchema = createMock('Calendar', 'Calendar').Calendars.get(
+      'primary',
+    );
+    expect(calSchema.id).toBe('');
+    expect(calSchema.createEvent).toBeUndefined();
+
+    const calApp = createMock(
+      'CalendarApp',
+      'CalendarApp',
+    ).getDefaultCalendar();
+    expect(typeof calApp.createEvent).toBe('function');
+
+    // Standard Service Enum must not be overridden by Advanced Service Schema with same simple name
+    const driveApp = createMock('DriveApp', 'DriveApp') as any;
+    expect(driveApp.Permission.VIEW).toBeDefined();
+
+    // XmlService Content vs Content Advanced Service, and Tasks.Tasks.list vs Tasks root service
+    const xmlContents = createMock('XmlService', 'XmlService')
+      .parse('<root/>')
+      .getRootElement()
+      .getAllContent();
+    expect(typeof xmlContents[0].asElement).toBe('function');
+
+    const tasksList = createMock('Tasks', 'Tasks').Tasks.list('tasklist-1');
+    expect(tasksList.kind).toBe('');
+  });
 });

@@ -30,7 +30,7 @@
 
 ## 公開型契約（[`src/runtime/types.ts`](../src/runtime/types.ts)）
 
-- **`GasRegistry`**: 主要 GAS グローバルサービス（`SpreadsheetApp`, `DriveApp`, `UrlFetchApp`, `ScriptApp`, `MailApp`, `Session`, `Logger`, `HtmlService`, `ContentService`, `PropertiesService`, `CacheService`, `LockService`, `Utilities` 等）および `@types/google-apps-script` に存在する Advanced Services をマッピングするインターフェース。
+- **`GasRegistry`**: `@types/google-apps-script` に存在するすべての有効グローバル宣言（`console`・内部型 `Date2` を除く全 64 件）を網羅するインターフェース。標準サービス（`SpreadsheetApp`, `DriveApp`, `UrlFetchApp`, `ScriptApp`, `MailApp`, `Session`, `Browser`, `Logger`, `HtmlService`, `ContentService`, `PropertiesService`, `CacheService`, `LockService`, `Utilities` 等）、アドオンサービス（`AddOnsResponseService`, `ConferenceDataService`）、グローバル Enum（`Charset`, `DigestAlgorithm`, `MacAlgorithm`, `RsaAlgorithm`）、`@deprecated` TSDoc 付きレガシーグローバル（`ScriptProperties`, `UserProperties`）、および全 Advanced Services（`Sheets`, `Slides`, `Gmail`, `Drive`, `Drive_v2`, `People`, `Tasks`, `YouTube`, `Admin*` 等）を含む。
 - **`DeepPartial<T>`**:
   - 単一シグネチャ関数は引数型（反変性・パラメータ名）をそのまま保持し、戻り値型に再帰的に `DeepPartial` を適用する（`{}` に潰さない）。
   - 複数オーバーロードを持つ関数（最大 10 シグネチャ、GAS 実最大 8）は、引数を位置ごとにユニオン＋任意化＋レスト引数終端した単一の双変メソッド型へ畳み込み、戻り値型は全オーバーロードの戻り値型ユニオンへ `DeepPartial` を適用する。これにより個別オーバーロード指定（例: `Group.hasUser` の `(email: string) => boolean`）と型注釈なしコールバックの文脈型推論（`TS7006` 回避）を両立する（トレードオフとして、異アリティ間で個別定義にない交差引数組合せは許容されるが、位置ごとの不正型・引数超過・戻り値不一致は検出される）。

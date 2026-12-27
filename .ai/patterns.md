@@ -9,7 +9,7 @@
   3. `classDef.v`（Enum メンバー）→ 定数値をそのまま返す
   4. `classDef.m`（メソッド定義）→ キャッシュ済みの `vi.fn()` を返すか新規生成し、`getOverride(nextPath)` を最優先評価してから `resolveReturnValue` + 次元数（`d` / `ii`）に応じた配列ラップを返す
   5. ネストされたクラス/Enum（`${actualClassName}.${paramName}`）→ 再帰的に `createMock`
-- 名前空間衝突回避のため、`generator/analyzer.ts` で重複インターフェースは `Namespace.ClassName`（FQN）として格納される。`factory.ts` はまず単純名で `classMap` を検索し、見つからない場合のみ `path` 先頭のサービス名（例: `SpreadsheetApp` → `Spreadsheet.${type}`）を使って FQN へフォールバックする。
+- 名前空間衝突回避のため、`generator/analyzer.ts` で重複インターフェースは `Namespace.ClassName`（FQN）として格納される。`factory.ts` はチェーン内部（`path.includes('.')`）では同名ルートサービス/Enum よりも呼び出し元サービスの名前空間 FQN（`SERVICE_NAMESPACE_MAP` 経由）を優先解決し、単純名未登録時はフォールバック込みで FQN を解決する。名前空間を共有する Advanced Services（`Calendar`, `Content`, `Drive`, `Drive_v2`, `Gmail`, `Slides`）では `<Namespace>.Schema.*` / `<Namespace>.Collection.*` を優先し、対応する Standard Services（`CalendarApp`, `ContentService`, `DriveApp`, `GmailApp`, `SlidesApp`）では直下の `<Namespace>.<Class>` のみに限定して Enum（例: `DriveApp.Permission`）の誤上書きを防ぐ。
 
 ## 2. 型推論ユーティリティ（[`src/runtime/types.ts`](../src/runtime/types.ts)）
 

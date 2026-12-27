@@ -194,4 +194,38 @@ describe('factory logic (mocked)', () => {
     ) as any;
     expect(fallbackGroupMock.isCollapsed()).toBe(false);
   });
+
+  it('should prefer nested Schema/Collection FQN for colliding Advanced Services while keeping direct FQN for Standard Services', async () => {
+    vi.doMock('../../src/runtime/loader', () => ({
+      __esModule: true,
+      classMap: {
+        'Drive.File': {
+          k: 'c',
+          m: { addEditor: { rt: 'void' } },
+        },
+        'Drive.Schema.File': {
+          k: 'c',
+          p: { alternateLink: { t: 'string' } },
+        },
+        'Drive_v3.Drive.V3.Schema.File': {
+          k: 'c',
+          p: { createdTime: { t: 'string' } },
+        },
+      },
+    }));
+
+    const { createMock } = await import('../../src/runtime/factory');
+
+    const driveAppFile = createMock('File', 'DriveApp.getFileById') as any;
+    expect(typeof driveAppFile.addEditor).toBe('function');
+    expect(driveAppFile.alternateLink).toBeUndefined();
+
+    const driveV2File = createMock('File', 'Drive_v2.Files.get') as any;
+    expect(driveV2File.alternateLink).toBe('');
+    expect(driveV2File.addEditor).toBeUndefined();
+
+    const driveV3File = createMock('File', 'Drive.Files.get') as any;
+    expect(driveV3File.createdTime).toBe('');
+    expect(driveV3File.alternateLink).toBeUndefined();
+  });
 });

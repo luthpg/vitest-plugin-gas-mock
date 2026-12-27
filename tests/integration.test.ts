@@ -33,6 +33,31 @@ describe('Global Injection', () => {
     expect(DriveApp).toBeDefined();
     expect(DriveApp.getFiles).toBeDefined();
   });
+
+  it('should inject FQN-colliding globals, Add-on services, Advanced Services, and global enums', () => {
+    expect(Browser).toBeDefined();
+    expect(Browser.msgBox('Hello')).toBe('');
+
+    expect(AddOnsResponseService).toBeDefined();
+    expect(typeof AddOnsResponseService.newAction().addNavigation).toBe(
+      'function',
+    );
+
+    expect(ConferenceDataService).toBeDefined();
+    expect(ConferenceDataService.newConferenceDataBuilder()).toBeDefined();
+
+    expect(Sheets).toBeDefined();
+    expect(Sheets?.Spreadsheets?.Values?.get).toBeDefined();
+
+    expect(Gmail).toBeDefined();
+    expect(Gmail?.Users?.Messages?.list).toBeDefined();
+
+    expect(Charset).toBeDefined();
+    expect((Charset as unknown as Record<string, unknown>).UTF_8).toBeDefined();
+
+    expect(ScriptProperties).toBeDefined();
+    expect(ScriptProperties.getProperty('key')).toBe('');
+  });
 });
 
 describe('Namespace Isolation', () => {
