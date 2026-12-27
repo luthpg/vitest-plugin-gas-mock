@@ -14,7 +14,7 @@ generator/
 src/
   index.ts        # 公開エントリ "." (mockGas, mockChain, clearMocks)
   plugin.ts       # Vitest Plugin: config.test.setupFiles に dist/setup を自動追加
-  setup.ts        # 公開エントリ "./setup": classMap の全キーを globalThis へ展開
+  setup.ts        # 公開エントリ "./setup": classMap 全キーおよび FQN 衝突グローバル (例: Browser) を globalThis へ展開
   runtime/
     loader.ts     # generated/map.json (ビルド後は ./map.json) を import し classMap として公開
     factory.ts    # Proxy ベースの再帰モック生成 (createMock, resolveReturnValue)

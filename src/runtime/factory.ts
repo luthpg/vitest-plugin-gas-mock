@@ -2,28 +2,129 @@ import { vi } from 'vitest';
 import { getOverride } from './helpers';
 import { classMap } from './loader';
 
-const SERVICE_NAMESPACE_MAP: Record<string, string> = {
-  SpreadsheetApp: 'Spreadsheet',
+export const SERVICE_NAMESPACE_MAP: Record<string, string> = {
+  // Base Types
+  Browser: 'Base',
+  Logger: 'Base',
+  MimeType: 'Base',
+  Session: 'Base',
+
+  // Standard & Add-on Services
+  AddOnsResponseService: 'AddOns_Response_Service',
+  CacheService: 'Cache',
+  CalendarApp: 'Calendar',
+  CardService: 'Card_Service',
+  ConferenceDataService: 'Conference_Data',
+  ContactsApp: 'Contacts',
+  ContentService: 'Content',
+  DataStudioApp: 'Data_Studio',
   DocumentApp: 'Document',
-  SlidesApp: 'Slides',
+  DriveApp: 'Drive',
   FormApp: 'Forms',
   GmailApp: 'Gmail',
-  DriveApp: 'Drive',
-  CalendarApp: 'Calendar',
   GroupsApp: 'Groups',
-  ContactsApp: 'Contacts',
-  SitesApp: 'Sites',
+  HtmlService: 'HTML',
+  Jdbc: 'JDBC',
+  LanguageApp: 'Language',
+  LinearOptimizationService: 'Optimization',
+  LockService: 'Lock',
+  MailApp: 'Mail',
+  PropertiesService: 'Properties',
   ScriptApp: 'Script',
-  DataStudioApp: 'Data_Studio',
-  CardService: 'Card_Service',
+  ScriptProperties: 'Properties',
+  SitesApp: 'Sites',
+  SlidesApp: 'Slides',
+  SpreadsheetApp: 'Spreadsheet',
+  UrlFetchApp: 'URL_Fetch',
+  UserProperties: 'Properties',
   XmlService: 'XML_Service',
-  ContentService: 'Content',
+
+  // Global Enums
+  Charset: 'Utilities',
+  DigestAlgorithm: 'Utilities',
+  MacAlgorithm: 'Utilities',
+  RsaAlgorithm: 'Utilities',
+
+  // Advanced Services whose global name differs from their top-level namespace
+  Drive: 'Drive_v3',
+  Drive_v2: 'Drive',
 };
+
+/**
+ * Standard Service とトップレベル名前空間を共有する Advanced Services。
+ * これらの型解決では `<Namespace>.<Class>`（Standard Service 側）よりも
+ * `<Namespace>.Collection.*` / `<Namespace>.Schema.*` のネスト FQN を優先する。
+ */
+const NESTED_NAMESPACE_ADVANCED_SERVICES = new Set([
+  'Calendar',
+  'Content',
+  'Drive',
+  'Drive_v2',
+  'Gmail',
+  'Slides',
+]);
+
+/**
+ * Advanced Service とトップレベル名前空間を共有する Standard Services。
+ * `<Namespace>.Schema.*` / `<Namespace>.Collection.*` へ誤マッチしないよう、
+ * 名前空間解決では直下の `<Namespace>.<Class>` のみを対象とする。
+ */
+const SHARED_NAMESPACE_STANDARD_SERVICES = new Set([
+  'CalendarApp',
+  'ContentService',
+  'DriveApp',
+  'GmailApp',
+  'SlidesApp',
+]);
+
+function resolveNamespaceFqn(
+  className: string,
+  path: string,
+  potentialFullMatches: string[],
+): string | undefined {
+  const rootService = path.split('.')[0];
+  const inferredNamespace = SERVICE_NAMESPACE_MAP[rootService] ?? rootService;
+
+  if (!inferredNamespace) {
+    return undefined;
+  }
+
+  const exactFqn = `${inferredNamespace}.${className}`;
+  const namespaceNestedMatch = potentialFullMatches.find(
+    (k) => k.startsWith(`${inferredNamespace}.`) && k !== exactFqn,
+  );
+
+  if (NESTED_NAMESPACE_ADVANCED_SERVICES.has(rootService)) {
+    if (namespaceNestedMatch) {
+      return namespaceNestedMatch;
+    }
+    if (classMap[exactFqn]) {
+      return exactFqn;
+    }
+    return undefined;
+  }
+
+  if (classMap[exactFqn]) {
+    return exactFqn;
+  }
+
+  if (
+    !SHARED_NAMESPACE_STANDARD_SERVICES.has(rootService) &&
+    namespaceNestedMatch
+  ) {
+    return namespaceNestedMatch;
+  }
+
+  return undefined;
+}
 
 /**
  * 名前空間衝突により FQN で格納されているクラス名を path のサービス名から解決する
  */
-function resolveFqn(className: string, path: string): string | undefined {
+export function resolveFqn(
+  className: string,
+  path: string,
+): string | undefined {
   const potentialFullMatches = Object.keys(classMap).filter((k) =>
     k.endsWith(`.${className}`),
   );
@@ -31,21 +132,13 @@ function resolveFqn(className: string, path: string): string | undefined {
     return undefined;
   }
 
-  const rootService = path.split('.')[0];
-  const inferredNamespace = SERVICE_NAMESPACE_MAP[rootService] ?? rootService;
-
-  if (inferredNamespace) {
-    const exactFqn = `${inferredNamespace}.${className}`;
-    if (classMap[exactFqn]) {
-      return exactFqn;
-    }
-
-    const namespacePrefixMatch = potentialFullMatches.find((k) =>
-      k.startsWith(`${inferredNamespace}.`),
-    );
-    if (namespacePrefixMatch) {
-      return namespacePrefixMatch;
-    }
+  const namespaceMatch = resolveNamespaceFqn(
+    className,
+    path,
+    potentialFullMatches,
+  );
+  if (namespaceMatch) {
+    return namespaceMatch;
   }
 
   // 推測できない場合は、最も一般的な Spreadsheet 名前空間を優先する
@@ -70,7 +163,25 @@ export function createMock<T = any>(
   let classDef = classMap[className];
   let actualClassName = className;
 
-  // 定義が見つからない場合は FQN での検索を試みる
+  // チェーン内部での戻り値型解決時は、同名ルートサービス/Enum よりも呼び出し元サービスの名前空間 FQN を優先する
+  if (path.includes('.')) {
+    const potentialFullMatches = Object.keys(classMap).filter((k) =>
+      k.endsWith(`.${className}`),
+    );
+    if (potentialFullMatches.length > 0) {
+      const namespaceFqn = resolveNamespaceFqn(
+        className,
+        path,
+        potentialFullMatches,
+      );
+      if (namespaceFqn) {
+        actualClassName = namespaceFqn;
+        classDef = classMap[actualClassName];
+      }
+    }
+  }
+
+  // 定義が見つからない場合はフォールバック込みで FQN 検索を試みる
   if (!classDef) {
     const resolvedFqn = resolveFqn(className, path);
     if (resolvedFqn) {

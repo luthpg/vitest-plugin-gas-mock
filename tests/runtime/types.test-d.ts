@@ -163,6 +163,95 @@ describe('mockChain type inference', () => {
   it('should resolve Advanced Services with undefined in GasRegistry', () => {
     mockChain('Drive.Files.list', { files: [] });
     mockChain('Drive.Files.list', () => ({ files: [{ id: 'file-1' }] }));
+
+    // Newly added Advanced Services (alphabetically after DriveActivity)
+    mockChain('Gmail.Users.Messages.list', () => ({
+      messages: [{ id: 'msg-1' }],
+    }));
+    mockChain('Sheets.Spreadsheets.Values.get', () => ({
+      range: 'Sheet1!A1:B2',
+      values: [['A1', 'B1']],
+    }));
+    mockChain('Slides.Presentations.get', () => ({
+      presentationId: 'pres-1',
+    }));
+    mockChain('People.People.get', () => ({
+      resourceName: 'people/me',
+    }));
+    mockChain('Tasks.Tasks.list', () => ({
+      items: [{ title: 'Release v1' }],
+    }));
+    mockChain('TagManager.Accounts.list', () => ({
+      account: [{ accountId: 'acc-1' }],
+    }));
+    mockChain('YouTube.Videos.list', () => ({
+      items: [{ id: 'vid-1' }],
+    }));
+    mockChain('YouTubeAnalytics.Reports.query', () => ({
+      kind: 'youtubeAnalytics#resultTable',
+    }));
+    mockChain('YoutubePartner.Assets.get', () => ({
+      id: 'asset-1',
+    }));
+    mockChain('AdminGroupsMigration.Archive.insert', () => ({
+      responseCode: 'SUCCESS',
+    }));
+    mockChain('AdminGroupsSettings.Groups.get', () => ({
+      email: 'team@example.com',
+    }));
+    mockChain('AdminLicenseManager.LicenseAssignments.get', () => ({
+      userId: 'user@example.com',
+    }));
+    mockChain('AdminReports.Activities.list', () => ({
+      items: [],
+    }));
+    mockChain('AdminReseller.Subscriptions.get', () => ({
+      subscriptionId: 'sub-1',
+    }));
+
+    mockChain(
+      'Sheets.Spreadsheets.Values.get',
+      // @ts-expect-error range must be string, not number
+      () => ({
+        range: 123,
+      }),
+    );
+  });
+
+  it('should resolve Add-on services, global enums, and deprecated legacy globals in GasRegistry', () => {
+    mockChain('AddOnsResponseService.newAction', () => ({
+      addNavigation: () => ({}),
+    }));
+    mockChain('ConferenceDataService.newConferenceDataBuilder', () => ({
+      setConferenceId: () => ({}),
+    }));
+
+    expectTypeOf<
+      Get<GasRegistry, 'Charset.UTF_8'>
+    >().toEqualTypeOf<GoogleAppsScript.Utilities.Charset.UTF_8>();
+    expectTypeOf<
+      Get<GasRegistry, 'DigestAlgorithm.SHA_256'>
+    >().toEqualTypeOf<GoogleAppsScript.Utilities.DigestAlgorithm.SHA_256>();
+    expectTypeOf<
+      Get<GasRegistry, 'MacAlgorithm.HMAC_SHA_256'>
+    >().toEqualTypeOf<GoogleAppsScript.Utilities.MacAlgorithm.HMAC_SHA_256>();
+    expectTypeOf<
+      Get<GasRegistry, 'RsaAlgorithm.RSA_SHA_256'>
+    >().toEqualTypeOf<GoogleAppsScript.Utilities.RsaAlgorithm.RSA_SHA_256>();
+
+    mockChain('ScriptProperties.getProperty', (key) => {
+      expectTypeOf(key).toEqualTypeOf<string>();
+      return key === 'token' ? 'secret' : null;
+    });
+    mockChain('UserProperties.getKeys', () => ['pref']);
+
+    mockChain(
+      'AddOnsResponseService.newAction',
+      // @ts-expect-error addNavigation must be a function, not a number
+      () => ({
+        addNavigation: 42,
+      }),
+    );
   });
 
   it('should accept readonly arrays in mockChain', () => {

@@ -190,19 +190,17 @@ export type Get<T, P extends string> = T extends unknown
 
 /**
  * GAS の全サービスを統合するレジストリ
- * 必要に応じて他のサービスも追加
+ * `@types/google-apps-script` の全グローバル宣言（`console`, `Date2` を除く）を網羅する
  */
 export interface GasRegistry {
   // Base Types
   // google-apps-script.base.d.ts
   Browser: GoogleAppsScript.Base.Browser;
   Logger: GoogleAppsScript.Base.Logger;
-  Session: GoogleAppsScript.Base.Session;
   MimeType: GoogleAppsScript.Base.MimeType;
+  Session: GoogleAppsScript.Base.Session;
 
-  // Google Services (Google APIs)
-  // google-apps-script.cache.d.ts
-  CacheService: GoogleAppsScript.Cache.CacheService;
+  // Google Services (Google Workspace / Google APIs)
   // google-apps-script.calendar.d.ts
   CalendarApp: GoogleAppsScript.Calendar.CalendarApp;
   // google-apps-script.contacts.d.ts
@@ -230,23 +228,29 @@ export interface GasRegistry {
   // google-apps-script.spreadsheet.d.ts
   SpreadsheetApp: GoogleAppsScript.Spreadsheet.SpreadsheetApp;
 
-  // Script Services (Other *App / *Service)
+  // Script & Add-on Services (Other *App / *Service)
+  // google-apps-script.add-ons-response-service.d.ts
+  AddOnsResponseService: GoogleAppsScript.AddOns_Response_Service.AddOnsResponseService;
+  // google-apps-script.cache.d.ts
+  CacheService: GoogleAppsScript.Cache.CacheService;
   // google-apps-script.card-service.d.ts
   CardService: GoogleAppsScript.Card_Service.CardService;
   // google-apps-script.charts.d.ts
   Charts: GoogleAppsScript.Charts.Charts;
+  // google-apps-script.conference-data.d.ts
+  ConferenceDataService: GoogleAppsScript.Conference_Data.ConferenceDataService;
   // google-apps-script.content.d.ts
   ContentService: GoogleAppsScript.Content.ContentService;
   // google-apps-script.html.d.ts
   HtmlService: GoogleAppsScript.HTML.HtmlService;
   // google-apps-script.jdbc.d.ts
   Jdbc: GoogleAppsScript.JDBC.Jdbc;
+  // google-apps-script.optimization.d.ts
+  LinearOptimizationService: GoogleAppsScript.Optimization.LinearOptimizationService;
   // google-apps-script.lock.d.ts
   LockService: GoogleAppsScript.Lock.LockService;
   // google-apps-script.mail.d.ts
   MailApp: GoogleAppsScript.Mail.MailApp;
-  // google-apps-script.optimization.d.ts
-  LinearOptimizationService: GoogleAppsScript.Optimization.LinearOptimizationService;
   // google-apps-script.properties.d.ts
   PropertiesService: GoogleAppsScript.Properties.PropertiesService;
   // google-apps-script.script.d.ts
@@ -258,37 +262,71 @@ export interface GasRegistry {
   // google-apps-script.xml-service.d.ts
   XmlService: GoogleAppsScript.XML_Service.XmlService;
 
+  // Global Enums
+  // google-apps-script.utilities.d.ts
+  Charset: typeof GoogleAppsScript.Utilities.Charset;
+  DigestAlgorithm: typeof GoogleAppsScript.Utilities.DigestAlgorithm;
+  MacAlgorithm: typeof GoogleAppsScript.Utilities.MacAlgorithm;
+  RsaAlgorithm: typeof GoogleAppsScript.Utilities.RsaAlgorithm;
+
+  // Deprecated Legacy Globals
+  // google-apps-script.properties.d.ts
+  /** @deprecated Use `PropertiesService.getScriptProperties()` instead. */
+  ScriptProperties: GoogleAppsScript.Properties.ScriptProperties;
+  /** @deprecated Use `PropertiesService.getUserProperties()` instead. */
+  UserProperties: GoogleAppsScript.Properties.UserProperties;
+
   // API Types (Advanced Google Services)
+  // apis/directory_v1.d.ts
+  AdminDirectory: GoogleAppsScript.AdminDirectory | undefined;
+  // apis/groupsmigration_v1.d.ts
+  AdminGroupsMigration: GoogleAppsScript.AdminGroupsMigration | undefined;
+  // apis/groupssettings_v1.d.ts
+  AdminGroupsSettings: GoogleAppsScript.AdminGroupsSettings | undefined;
+  // apis/licensing_v1.d.ts
+  AdminLicenseManager: GoogleAppsScript.AdminLicenseManager | undefined;
+  // apis/reports_v1.d.ts
+  AdminReports: GoogleAppsScript.AdminReports | undefined;
+  // apis/reseller_v1.d.ts
+  AdminReseller: GoogleAppsScript.AdminReseller | undefined;
   // apis/adsense_v1_4.d.ts
   Adsense: GoogleAppsScript.Adsense | undefined;
-  // apis/analytics_v3.d.ts
-  // Analytics: GoogleAppsScript.Analytics | undefined;
-  // apis/analyticsreporting_v4.d.ts
-  // AnalyticsReporting: GoogleAppsScript.AnalyticsReporting | undefined;
-  // apis/appsactivity_v1.d.ts
-  // Appsactivity: GoogleAppsScript.Appsactivity | undefined;
   // apis/bigquery_v2.d.ts
   BigQuery: GoogleAppsScript.BigQuery | undefined;
   // apis/calendar_v3.d.ts
   Calendar: GoogleAppsScript.Calendar | undefined;
-  // apis/chat_v1.d.ts
-  // Chat: GoogleAppsScript.Chat | undefined;
   // apis/classroom_v1.d.ts
   Classroom: GoogleAppsScript.Classroom | undefined;
-  // apis/content_v2.d.ts
+  // apis/content_v2_1.d.ts
   Content: GoogleAppsScript.Content | undefined;
-  // apis/dfareporting_v3_3.d.ts
+  // apis/dfareporting_v3_5.d.ts
   Dfareporting: GoogleAppsScript.Dfareporting | undefined;
-  // apis/directory_v1.d.ts
-  AdminDirectory: GoogleAppsScript.AdminDirectory | undefined;
   // apis/docs_v1.d.ts
   Docs: GoogleAppsScript.Docs | undefined;
-  // apis/drive_v2.d.ts
-  Drive_v2: GoogleAppsScript.Drive_v2 | undefined;
   // apis/drive_v3.d.ts
   Drive: GoogleAppsScript.Drive | undefined;
   // apis/driveactivity_v2.d.ts
   DriveActivity: GoogleAppsScript.DriveActivity | undefined;
+  // apis/drive_v2.d.ts
+  Drive_v2: GoogleAppsScript.Drive_v2 | undefined;
+  // apis/gmail_v1.d.ts
+  Gmail: GoogleAppsScript.Gmail | undefined;
+  // apis/people_v1.d.ts
+  People: GoogleAppsScript.People | undefined;
+  // apis/sheets_v4.d.ts
+  Sheets: GoogleAppsScript.Sheets | undefined;
+  // apis/slides_v1.d.ts
+  Slides: GoogleAppsScript.Slides | undefined;
+  // apis/tagmanager_v2.d.ts
+  TagManager: GoogleAppsScript.TagManager | undefined;
+  // apis/tasks_v1.d.ts
+  Tasks: GoogleAppsScript.Tasks | undefined;
+  // apis/youtube_v3.d.ts
+  YouTube: GoogleAppsScript.YouTube | undefined;
+  // apis/youtubeanalytics_v2.d.ts
+  YouTubeAnalytics: GoogleAppsScript.YouTubeAnalytics | undefined;
+  // apis/youtubepartner_v1.d.ts
+  YoutubePartner: GoogleAppsScript.YoutubePartner | undefined;
 }
 
 export type DeepPartial<T> =
