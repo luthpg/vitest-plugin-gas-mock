@@ -17,7 +17,7 @@ src/
   setup.ts        # 公開エントリ "./setup": classMap 全キーおよび FQN 衝突グローバル (例: Browser) を globalThis へ展開
   runtime/
     loader.ts     # generated/map.json (ビルド後は ./map.json) を import し classMap として公開
-    factory.ts    # Proxy ベースの再帰モック生成 (createMock, resolveReturnValue)
+    factory.ts    # Proxy ベースの再帰モック生成 (createMock, resolveReturnValue, Auto-Proxy Fallback)
     helpers.ts    # overrideRegistry 管理 (mockChain, getOverride, clearMocks)
     types.ts      # Get<T, P>, GasRegistry, DeepPartial<T> 型ユーティリティ
 ```

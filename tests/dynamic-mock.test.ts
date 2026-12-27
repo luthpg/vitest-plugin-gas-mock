@@ -137,4 +137,203 @@ describe('Dynamic Mock Behavior', () => {
       clearMocks();
     }
   });
+
+  it('should pass parent arguments down multi-layer chains with Auto-Proxy Fallback', () => {
+    try {
+      const getRangeSpy = vi.fn((a1: string) => ({
+        getValue: () => `spied:${a1}`,
+      }));
+
+      mockChain('SpreadsheetApp.openById', (spreadsheetId) => ({
+        getSheetByName: (sheetName) => {
+          if (sheetName === 'Missing') {
+            return null;
+          }
+          if (sheetName === 'Spied') {
+            return { getRange: getRangeSpy };
+          }
+          return {
+            getRange: (a1: string) => ({
+              getValue: () => `${spreadsheetId}:${sheetName}:${a1}`,
+            }),
+          };
+        },
+      }));
+
+      // Parent & intermediate arguments propagate cleanly across independent instances
+      const ss1 = SpreadsheetApp.openById('ss-1');
+      const ss2 = SpreadsheetApp.openById('ss-2');
+
+      expect(ss1.getSheetByName('Missing')).toBeNull();
+
+      const sheet1 = ss1.getSheetByName('Sales');
+      const sheet2 = ss2.getSheetByName('Costs');
+      expect(sheet1).not.toBeNull();
+      expect(sheet2).not.toBeNull();
+
+      const range1 = sheet1?.getRange('A1');
+      const range2 = sheet2?.getRange('B2');
+      expect(range1?.getValue()).toBe('ss-1:Sales:A1');
+      expect(range2?.getValue()).toBe('ss-2:Costs:B2');
+
+      // Unmocked sibling methods at every level automatically fall back to GAS Proxy mocks
+      ss1.toast('Opening ss-1');
+      expect(ss1.toast).toHaveBeenCalledWith('Opening ss-1');
+      expect(ss2.toast).not.toHaveBeenCalled();
+
+      sheet1?.activate();
+      expect(sheet1?.activate).toHaveBeenCalledTimes(1);
+      expect(sheet1?.getLastRow()).toBe(0);
+
+      range1?.setBackground('#ffffff');
+      expect(range1?.setBackground).toHaveBeenCalledWith('#ffffff');
+
+      // Nested vi.fn() preserves spy metadata and still wraps its returned partial object
+      const spiedSheet = ss1.getSheetByName('Spied');
+      const spiedRange = spiedSheet?.getRange('C3');
+      expect(spiedRange?.getValue()).toBe('spied:C3');
+      spiedRange?.activate();
+      expect(spiedRange?.activate).toHaveBeenCalledTimes(1);
+      expect(getRangeSpy).toHaveBeenCalledWith('C3');
+      expect(spiedSheet?.getRange).toHaveBeenCalledWith('C3');
+      expect(spiedSheet?.getRange).toBe(spiedSheet?.getRange);
+    } finally {
+      clearMocks();
+    }
+  });
+
+  it('should support stateful closure mocking with both GAS proxy and fluent this return', () => {
+    try {
+      // Pattern 1: Closure syncing Sheet.setName / Sheet.getName while returning active sheet proxy
+      let currentName = 'initial-name';
+      mockChain(
+        'SpreadsheetApp.getActiveSpreadsheet.getActiveSheet.setName',
+        (newName: string) => {
+          currentName = newName;
+          return SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+        },
+      );
+      mockChain(
+        'SpreadsheetApp.getActiveSpreadsheet.getActiveSheet.getName',
+        () => currentName,
+      );
+
+      const activeSheet =
+        SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+      const chained = activeSheet.setName('updated-name');
+      expect(chained.getName()).toBe('updated-name');
+
+      clearMocks();
+
+      // Pattern 2: Stateful fluent partial returning `this` without double-wrapping
+      mockChain('SpreadsheetApp.getActiveSpreadsheet.getActiveSheet', () => {
+        let name = 'Sheet1';
+        return {
+          setName(next: string) {
+            name = next;
+            return this;
+          },
+          getName: () => name,
+        };
+      });
+
+      const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+      expect(sheet.getName()).toBe('Sheet1');
+      const updated = sheet.setName('Final');
+      expect(updated).toBe(sheet);
+      expect(updated.getName()).toBe('Final');
+      updated.activate();
+      expect(updated.activate).toHaveBeenCalledTimes(1);
+    } finally {
+      clearMocks();
+    }
+  });
+
+  it('should wrap arrays of partial objects and static partial objects with fallback', () => {
+    try {
+      // Static partial object falls back for unmocked methods
+      mockChain('UrlFetchApp.fetch', { getResponseCode: () => 200 });
+      const res = UrlFetchApp.fetch('https://example.com');
+      expect(res.getResponseCode()).toBe(200);
+      expect(res.getContentText()).toBe('');
+      expect(res.getHeaders()).toEqual({});
+
+      // Ui partial object falls back for Enum properties like ButtonSet
+      mockChain('SpreadsheetApp.getUi', { alert: vi.fn() });
+      const ui = SpreadsheetApp.getUi();
+      expect(ui.ButtonSet.OK_CANCEL).toBeDefined();
+
+      // Array of partial objects wraps each element recursively
+      mockChain('SpreadsheetApp.getActiveSpreadsheet.getSheets', () => [
+        { getName: () => 'SheetA' },
+        { getName: () => 'SheetB' },
+      ]);
+      const sheets = SpreadsheetApp.getActiveSpreadsheet().getSheets();
+      expect(sheets).toHaveLength(2);
+      expect(sheets[0].getName()).toBe('SheetA');
+      sheets[0].activate();
+      expect(sheets[0].activate).toHaveBeenCalledTimes(1);
+      expect(sheets[1].getName()).toBe('SheetB');
+      expect(sheets[1].getLastRow()).toBe(0);
+
+      // Empty arrays preserve reference identity
+      const empty: GoogleAppsScript.Spreadsheet.Sheet[] = [];
+      mockChain('SpreadsheetApp.getActiveSpreadsheet.getSheets', () => empty);
+      expect(SpreadsheetApp.getActiveSpreadsheet().getSheets()).toBe(empty);
+    } finally {
+      clearMocks();
+    }
+  });
+
+  it('should honor child mockChain overrides through parent Auto-Proxy Fallback', () => {
+    try {
+      mockChain('SpreadsheetApp.openById', (id) => ({
+        getId: () => id,
+      }));
+      mockChain('SpreadsheetApp.openById.getName', 'Child Override Name');
+
+      const ss = SpreadsheetApp.openById('ss-99');
+      expect(ss.getId()).toBe('ss-99');
+      expect(ss.getName()).toBe('Child Override Name');
+    } finally {
+      clearMocks();
+    }
+  });
+
+  it('should not wrap pure Schema DTOs, leak Function props, or break Promise/serialization', async () => {
+    try {
+      // Pure Schema DTO (no methods): omitted properties must stay undefined
+      const schemaPayload = { files: [{ id: 'f-1' }] };
+      mockChain('Drive.Files.list', schemaPayload);
+      const listRes = Drive?.Files?.list();
+      expect(listRes).toBe(schemaPayload);
+      expect(listRes?.files).toEqual([{ id: 'f-1' }]);
+      expect(listRes?.nextPageToken).toBeUndefined();
+      expect(listRes?.incompleteSearch).toBeUndefined();
+
+      // Wrapped partial object must not leak fallback Function props or behave as a thenable
+      mockChain('SpreadsheetApp.getActiveSpreadsheet.getActiveSheet', () => ({
+        getName: () => 'SafeSheet',
+      }));
+      const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+      expect(Object.keys(sheet)).toEqual(['getName']);
+      expect(
+        (sheet as unknown as Record<string, unknown>).mock,
+      ).toBeUndefined();
+      expect(
+        (sheet as unknown as Record<string, unknown>).nonExistent,
+      ).toBeUndefined();
+      expect(
+        (sheet as unknown as Record<string, unknown>).then,
+      ).toBeUndefined();
+      expect(
+        (sheet as unknown as Record<string, unknown>).toJSON,
+      ).toBeUndefined();
+
+      const resolved = await Promise.resolve(sheet);
+      expect(resolved.getName()).toBe('SafeSheet');
+    } finally {
+      clearMocks();
+    }
+  });
 });

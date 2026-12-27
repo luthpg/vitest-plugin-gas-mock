@@ -23,6 +23,7 @@
   2. 静的戻り値: `DeepPartial<OverloadReturnType<Target>>`（全オーバーロードの戻り値型ユニオン）
   3. Vitest モック関数: `MockInstance<any>`（`vi.fn()`, `ReturnType<typeof vi.fn>`, `vi.spyOn()` 等）
 - `Target` が `GasRegistry` に存在しない場合でも第 2 型引数で明示指定可能。パス不正で `Target = never` となる場合は型エラーとする。
+- **Auto-Proxy Fallback**: メソッドを持つ GAS クラスを返すオーバーライドがプレーンオブジェクト（`DeepPartial`）またはその配列を返した場合、ユーザー定義メンバーを優先しつつ未指定の GAS メンバーを `createMock` Proxy へ再帰的にフォールバックする（ネスト内の `vi.fn()` スパイや下位 `mockChain` オーバーライドも維持）。メソッドを持たない純粋 Schema / DTO オブジェクト（例: `Drive.Files.list` の戻り値）はプレーンオブジェクトのまま返す。
 
 ### `clearMocks(): void`
 

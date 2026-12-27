@@ -21,7 +21,10 @@
 - `generated/map.json` のサイズ削減のため、短縮キー（`k`, `m`, `rt`, `ic`, `ol`, `ii`, `d`, `p`, `t`, `ir`, `v`）を採用し、デフォルト値（false / 0 / 1）は省略する。
 - `src/runtime/loader.ts` は `generator/analyzer.ts` から型を import せず `MapEntry` / `GasMap` をローカル定義することで、ビルド時の `ts-morph` 依存混入を断ち切っている。
 
-## 4. オーバーライド評価（[`src/runtime/helpers.ts`](../src/runtime/helpers.ts)）
+## 4. オーバーライド評価と Auto-Proxy Fallback（[`src/runtime/helpers.ts`](../src/runtime/helpers.ts), [`src/runtime/factory.ts`](../src/runtime/factory.ts)）
 
 - `overrideRegistry`（`Map<string, any>`）に `path -> value` を保持する。
-- `factory.ts` は `typeof overrideValue === 'function'` なら引数を渡して実行し、それ以外は静的値としてそのまま返す（`vi.fn()` も関数なので自然に呼び出され、呼び出し履歴が記録される）。
+- `factory.ts` は `typeof overrideValue === 'function'` なら引数を渡して実行し、それ以外は静的値としてそのまま取得する（`vi.fn()` も関数なので自然に呼び出され、呼び出し履歴が記録される）。
+- 取得した戻り値は `wrapOverrideResult` を通じ、戻り値型がメソッドを持つ GAS クラス（`classDef.k === 'c'` かつ `classDef.m` が非空）である場合のみ、プレーンオブジェクト（およびその配列要素）を透過 Proxy（`wrapPartialObject`）で再帰ラップする。
+  - ユーザー定義メンバー（own property）を優先し、定義された関数メソッドは `new Proxy(fn, { apply })` でラップして `vi.fn()` のスパイ属性を維持したまま戻り値にも再帰適用する。
+  - 未指定の既知 GAS メンバーのみ遅延生成した `createMock(actualClassName, path)` に委譲し、`Function.prototype` 由来プロパティの漏洩・純粋 Schema/DTO の汚染・`then`/`toJSON` 横取り・`return this` の二重ラップ（`WeakSet` 保護）をすべて防ぐ。

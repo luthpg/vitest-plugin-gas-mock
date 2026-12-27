@@ -93,6 +93,90 @@ mockChain('SpreadsheetApp.getActiveSpreadsheet.getSheetByName', (name) => {
 });
 ```
 
+### Advanced: Passing Arguments Down Chains & Stateful Mocking
+
+#### Passing Parent Arguments to Child Chains (Auto-Proxy Fallback)
+
+When child method return values depend on arguments passed to earlier methods in a chain (e.g., `openById(id)` → `getSheetByName(sheetName)` → `getRange(a1)` → `getValue()`), use nested `DeepPartial` callbacks with standard closures:
+
+```typescript
+import { afterEach, describe, expect, it } from 'vitest';
+import { clearMocks, mockChain } from '@ciderjs/vitest-plugin-gas-mock';
+
+describe('Multi-layer chain mocking', () => {
+  afterEach(() => {
+    clearMocks();
+  });
+
+  it('propagates parent arguments while falling back for unmocked methods', () => {
+    mockChain('SpreadsheetApp.openById', (spreadsheetId) => ({
+      getSheetByName: (sheetName) => {
+        if (sheetName === 'Missing') {
+          return null;
+        }
+        return {
+          getRange: (a1: string) => ({
+            getValue: () => `${spreadsheetId}:${sheetName}:${a1}`,
+          }),
+        };
+      },
+    }));
+
+    const ss = SpreadsheetApp.openById('ss-1');
+    const sheet = ss.getSheetByName('Sales');
+    const range = sheet?.getRange('A1');
+
+    expect(range?.getValue()).toBe('ss-1:Sales:A1');
+
+    // Unmocked GAS methods at any level still fall back to auto-generated spies
+    ss.toast('Loaded');
+    sheet?.activate();
+    expect(ss.toast).toHaveBeenCalledWith('Loaded');
+    expect(sheet?.activate).toHaveBeenCalledTimes(1);
+  });
+});
+```
+
+- **Auto-Proxy Fallback**: When a `mockChain` override returns a plain `DeepPartial` object (or array of partial objects) for a GAS class with methods, any unmocked GAS methods or nested enums automatically fall back to `createMock` spies recursively, and nested `vi.fn()` mocks retain their spy state.
+- **Pure Schema / DTO Safety**: Pure data objects without methods (such as Advanced Service responses like `Drive.Files.list`) are returned as plain objects as-is so omitted optional fields remain `undefined`.
+
+#### Stateful Mocking with Closures
+
+To share mutable state across multiple GAS calls within a test (e.g., syncing `setName` and `getName`), hold state in a closure variable and return either the GAS proxy or `this` for fluent chaining:
+
+```typescript
+import { afterEach, describe, expect, it } from 'vitest';
+import { clearMocks, mockChain } from '@ciderjs/vitest-plugin-gas-mock';
+
+describe('Stateful mocking', () => {
+  afterEach(() => {
+    clearMocks();
+  });
+
+  it('syncs setName and getName via closure state', () => {
+    let currentName = 'initial-name';
+
+    mockChain(
+      'SpreadsheetApp.getActiveSpreadsheet.getActiveSheet.setName',
+      (newName: string) => {
+        currentName = newName;
+        // Return the same GAS proxy level to keep fluent chaining intact
+        return SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+      },
+    );
+
+    mockChain(
+      'SpreadsheetApp.getActiveSpreadsheet.getActiveSheet.getName',
+      () => currentName,
+    );
+
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    sheet.setName('updated-name');
+    expect(sheet.getName()).toBe('updated-name');
+  });
+});
+```
+
 ### Type Safety
 
 The `mockChain` helper provides strict type inference:
