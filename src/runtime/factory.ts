@@ -1,6 +1,50 @@
 import { vi } from 'vitest';
 import { getOverride } from './helpers';
-import { classMap } from './loader';
+import { classMap, type MapEntry } from './loader';
+
+type MethodDef = NonNullable<MapEntry['m']>[string];
+
+const PRIMITIVE_RETURN_TYPES = new Set([
+  'number',
+  'integer',
+  'byte',
+  'string',
+  'boolean',
+  'void',
+  'date',
+  'object',
+  'any',
+]);
+
+const wrappedPartials = new WeakSet<object>();
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function hasOwn(obj: object | undefined, key: PropertyKey): boolean {
+  return (
+    obj !== undefined && Object.getOwnPropertyDescriptor(obj, key) !== undefined
+  );
+}
+
+function isPrimitiveOrLiteralType(type: string): boolean {
+  const normalized = type.toLowerCase();
+  return PRIMITIVE_RETURN_TYPES.has(normalized) || normalized.startsWith('{');
+}
+
+function hasMethods(classDef: MapEntry | undefined): classDef is MapEntry {
+  return Boolean(
+    classDef &&
+      classDef.k === 'c' &&
+      classDef.m &&
+      Object.keys(classDef.m).length > 0,
+  );
+}
 
 export const SERVICE_NAMESPACE_MAP: Record<string, string> = {
   // Base Types
@@ -98,13 +142,13 @@ function resolveNamespaceFqn(
     if (namespaceNestedMatch) {
       return namespaceNestedMatch;
     }
-    if (classMap[exactFqn]) {
+    if (hasOwn(classMap, exactFqn)) {
       return exactFqn;
     }
     return undefined;
   }
 
-  if (classMap[exactFqn]) {
+  if (hasOwn(classMap, exactFqn)) {
     return exactFqn;
   }
 
@@ -143,24 +187,18 @@ export function resolveFqn(
 
   // 推測できない場合は、最も一般的な Spreadsheet 名前空間を優先する
   const spreadsheetFqn = `Spreadsheet.${className}`;
-  if (classMap[spreadsheetFqn]) {
+  if (hasOwn(classMap, spreadsheetFqn)) {
     return spreadsheetFqn;
   }
 
   return potentialFullMatches[0];
 }
 
-/**
- * 指定されたクラス名のモックオブジェクト（Proxy）を生成する
- * @param className GASのクラス名 (e.g., "SpreadsheetApp", "Sheet")
- * @param currentPath 現在のメソッドチェーンのパス (e.g., "SpreadsheetApp.getActiveSpreadsheet")
- */
-export function createMock<T = any>(
+function resolveClassEntry(
   className: string,
-  currentPath?: string,
-): T {
-  const path = currentPath || className;
-  let classDef = classMap[className];
+  path: string,
+): { actualClassName: string; classDef: MapEntry | undefined } {
+  let classDef = hasOwn(classMap, className) ? classMap[className] : undefined;
   let actualClassName = className;
 
   // チェーン内部での戻り値型解決時は、同名ルートサービス/Enum よりも呼び出し元サービスの名前空間 FQN を優先する
@@ -189,6 +227,176 @@ export function createMock<T = any>(
       classDef = classMap[actualClassName];
     }
   }
+
+  return { actualClassName, classDef };
+}
+
+/**
+ * `mockChain` のオーバーライドが返したプレーンオブジェクト（`DeepPartial`）を透過 Proxy でラップし、
+ * ユーザー定義メンバーを優先しつつ未指定の GAS メンバーを自動モックへフォールバックさせる。
+ * 純粋な Schema / DTO（メソッドを持たない型）には適用しない。
+ */
+function wrapPartialObject(
+  value: Record<string, unknown>,
+  actualClassName: string,
+  classDef: MapEntry,
+  path: string,
+): Record<string, unknown> {
+  if (wrappedPartials.has(value)) {
+    return value;
+  }
+
+  let fallbackMock: Record<string, unknown> | undefined;
+  const getFallbackMock = (): Record<string, unknown> => {
+    if (!fallbackMock) {
+      fallbackMock = createMock<Record<string, unknown>>(actualClassName, path);
+    }
+    return fallbackMock;
+  };
+
+  const wrappedMethods = new Map<
+    string,
+    {
+      raw: (...args: unknown[]) => unknown;
+      proxy: (...args: unknown[]) => unknown;
+    }
+  >();
+
+  const proxy = new Proxy(value, {
+    get: (target, prop, receiver) => {
+      if (typeof prop === 'symbol' || prop === 'then' || prop === 'toJSON') {
+        return Reflect.get(target, prop, receiver);
+      }
+
+      const paramName = String(prop);
+      const ownDesc = Object.getOwnPropertyDescriptor(target, prop);
+
+      if (ownDesc !== undefined) {
+        const ownValue = Reflect.get(target, prop, receiver);
+        const currentDesc =
+          'get' in ownDesc
+            ? Object.getOwnPropertyDescriptor(target, prop)
+            : ownDesc;
+        const isFrozenDataProperty =
+          currentDesc !== undefined &&
+          'value' in currentDesc &&
+          !currentDesc.configurable &&
+          !currentDesc.writable;
+        const methodDef = hasOwn(classDef.m, paramName)
+          ? classDef.m?.[paramName]
+          : undefined;
+
+        if (
+          !isFrozenDataProperty &&
+          typeof ownValue === 'function' &&
+          methodDef?.rt &&
+          !isPrimitiveOrLiteralType(methodDef.rt)
+        ) {
+          const fn = ownValue as (...args: unknown[]) => unknown;
+          const cached = wrappedMethods.get(paramName);
+          if (cached && cached.raw === fn) {
+            return cached.proxy;
+          }
+
+          const childPath = nextPath(path, paramName);
+          const wrappedFn = new Proxy(fn, {
+            apply: (targetFn, thisArg, argArray) => {
+              const result = Reflect.apply(targetFn, thisArg, argArray);
+              return wrapOverrideResult(result, methodDef, childPath);
+            },
+          });
+
+          wrappedMethods.set(paramName, { raw: fn, proxy: wrappedFn });
+          return wrappedFn;
+        }
+
+        return ownValue;
+      }
+
+      const isKnownGasMember = Boolean(
+        hasOwn(classDef.m, paramName) ||
+          hasOwn(classDef.p, paramName) ||
+          hasOwn(classDef.v, paramName) ||
+          hasOwn(classMap, `${actualClassName}.${paramName}`),
+      );
+      if (isKnownGasMember) {
+        return getFallbackMock()[paramName];
+      }
+
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+
+  wrappedPartials.add(proxy);
+  return proxy;
+}
+
+function wrapValueByDims(
+  value: unknown,
+  actualClassName: string,
+  classDef: MapEntry,
+  dims: number,
+  path: string,
+): unknown {
+  if (dims > 0 && Array.isArray(value)) {
+    let changed = false;
+    const mapped = value.map((item) => {
+      const wrappedItem = wrapValueByDims(
+        item,
+        actualClassName,
+        classDef,
+        dims - 1,
+        path,
+      );
+      if (wrappedItem !== item) {
+        changed = true;
+      }
+      return wrappedItem;
+    });
+    return changed ? mapped : value;
+  }
+
+  if (isPlainObject(value)) {
+    return wrapPartialObject(value, actualClassName, classDef, path);
+  }
+
+  return value;
+}
+
+function wrapOverrideResult(
+  value: unknown,
+  methodDef: MethodDef,
+  path: string,
+): unknown {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !methodDef.rt ||
+    isPrimitiveOrLiteralType(methodDef.rt)
+  ) {
+    return value;
+  }
+
+  const { actualClassName, classDef } = resolveClassEntry(methodDef.rt, path);
+  if (!hasMethods(classDef)) {
+    return value;
+  }
+
+  const dims = methodDef.d || (methodDef.ii === 1 ? 1 : 0);
+  return wrapValueByDims(value, actualClassName, classDef, dims, path);
+}
+
+/**
+ * 指定されたクラス名のモックオブジェクト（Proxy）を生成する
+ * @param className GASのクラス名 (e.g., "SpreadsheetApp", "Sheet")
+ * @param currentPath 現在のメソッドチェーンのパス (e.g., "SpreadsheetApp.getActiveSpreadsheet")
+ */
+export function createMock<T = any>(
+  className: string,
+  currentPath?: string,
+): T {
+  const path = currentPath || className;
+  const { actualClassName, classDef } = resolveClassEntry(className, path);
 
   // 定義が存在しない場合は汎用的なモックを返す
   if (!classDef) {
@@ -225,18 +433,18 @@ export function createMock<T = any>(
       const paramName = String(prop);
 
       // 1. プロパティ定義にあるか確認
-      if (classDef.p?.[paramName]) {
+      if (hasOwn(classDef.p, paramName) && classDef.p) {
         const propType = classDef.p[paramName].t;
         return resolveReturnValue(propType, `${path}.${paramName}`);
       }
 
       // 2. Enumメンバーか確認 (analyzerでmembersが抽出されている場合)
-      if (classDef.v && paramName in classDef.v) {
+      if (hasOwn(classDef.v, paramName) && classDef.v) {
         return classDef.v[paramName];
       }
 
       // 3. メソッドか確認
-      if (classDef.m?.[paramName]) {
+      if (hasOwn(classDef.m, paramName) && classDef.m) {
         const methodDef = classDef.m[paramName];
 
         // すでに値がセットされていればそれを返す
@@ -252,10 +460,11 @@ export function createMock<T = any>(
           const override = getOverride(nextPath);
           if (override.hasOverride) {
             const overrideValue = override.value;
-            if (typeof overrideValue === 'function') {
-              return overrideValue(..._args);
-            }
-            return overrideValue;
+            const rawResult =
+              typeof overrideValue === 'function'
+                ? overrideValue(..._args)
+                : overrideValue;
+            return wrapOverrideResult(rawResult, methodDef, nextPath);
           }
 
           // メソッド実行時の戻り値
@@ -286,7 +495,7 @@ export function createMock<T = any>(
       // 4. ネストされたクラスやEnumの可能性を考慮してcreateMockを再帰的に呼ぶ
       // classNameを "Parent.Child" 形式で探してみる
       const nestedClassName = `${actualClassName}.${paramName}`;
-      if (classMap[nestedClassName]) {
+      if (hasOwn(classMap, nestedClassName)) {
         return createMock(nestedClassName, `${path}.${paramName}`);
       }
 

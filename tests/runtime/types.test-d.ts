@@ -458,6 +458,24 @@ describe('mockChain type inference', () => {
     };
     void [validSingle, invalidSingle];
 
+    // Multi-layer nested DeepPartial callbacks preserve argument inference and child overloads
+    mockChain('SpreadsheetApp.openById', (spreadsheetId) => {
+      expectTypeOf(spreadsheetId).toEqualTypeOf<string>();
+      return {
+        getSheetByName: (sheetName) => {
+          expectTypeOf(sheetName).toEqualTypeOf<string>();
+          if (sheetName === 'Missing') {
+            return null;
+          }
+          return {
+            getRange: (a1: string) => ({
+              getValue: () => `${spreadsheetId}:${sheetName}:${a1}`,
+            }),
+          };
+        },
+      };
+    });
+
     // Invalid paths must still fail type checking
     // @ts-expect-error non-existent method path resolves to never
     mockChain('SpreadsheetApp.nonExistentMethod', 'anything');
