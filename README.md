@@ -39,7 +39,7 @@ export default defineConfig({
 });
 ```
 
-> **Note (`v0.5.0`)**: The internal plugin `name` was renamed from `'vite-plugin-gasmock'` to `'vitest-plugin-gas-mock'`. Normal `plugins: [mockGas()]` usage is unaffected; update any custom plugin-filtering config that checks `plugin.name` directly. Public utility types `GasRegistry` and `DeepPartial` are also exported from the package root.
+> **Migration Note (`v0.5.0+` / `v1.0.0`)**: Since `v0.5.0`, the internal plugin `name` returned by `mockGas()` is `'vitest-plugin-gas-mock'` (renamed from `'vite-plugin-gasmock'`). Standard `plugins: [mockGas()]` usage is unaffected; update any custom config that inspects `plugin.name` directly.
 
 ## Usage
 
@@ -139,7 +139,7 @@ describe('Multi-layer chain mocking', () => {
 });
 ```
 
-- **Auto-Proxy Fallback**: When a `mockChain` override returns a plain `DeepPartial` object (or array of partial objects) for a GAS class with methods, any unmocked GAS methods or nested enums automatically fall back to `createMock` spies recursively. Nested `vi.fn()` methods that return chainable GAS classes are wrapped in a lightweight `apply` Proxy so their return values also receive recursive fallback: call history, `mockReturnValue`, and repeated property-access stability (`sheet.getRange === sheet.getRange`) are preserved, though strict reference equality against the original function (`expect(sheet.getRange).toBe(spy)`) differs (assert against `spy` or `sheet.getRange` directly). Note that non-configurable, non-writable data properties (for example, methods on `Object.freeze()` objects) return the original function directly to uphold JavaScript Proxy invariants, so recursive fallback and nested `mockChain` overrides do not apply to their return values.
+- **Auto-Proxy Fallback**: When a `mockChain` override returns a plain `DeepPartial` object (or array of partial objects) for a GAS class with methods, any unmocked GAS methods or nested enums automatically fall back to `createMock` spies recursively. Because each returned plain object is wrapped in a transparent `Proxy`, strict reference equality (`===` / `!==`, `Set.delete`, `Array.prototype.filter((x) => x !== target)`, or `expect(result).toBe(rawObj)`) against the original raw object does not hold — compare GAS objects by their ID methods (e.g., `getUniqueId()`, `getId()`, `getSheetId()`), matching real Apps Script semantics, or return a class instance (non-plain objects are not wrapped). Nested `vi.fn()` methods that return chainable GAS classes are wrapped in a lightweight `apply` Proxy so their return values also receive recursive fallback: call history, `mockReturnValue`, and repeated property-access stability (`sheet.getRange === sheet.getRange`) are preserved, though strict reference equality against the original function (`expect(sheet.getRange).toBe(spy)`) differs (assert against `spy` or `sheet.getRange` directly). Note that non-configurable, non-writable data properties (for example, methods on `Object.freeze()` objects) return the original function directly to uphold JavaScript Proxy invariants, so recursive fallback and nested `mockChain` overrides do not apply to their return values.
 - **Pure Schema / DTO Safety**: Pure data objects without methods (such as Advanced Service responses like `Drive.Files.list`) are returned as plain objects as-is so omitted optional fields remain `undefined`.
 
 #### Stateful Mocking with Closures
@@ -189,6 +189,27 @@ The `mockChain` helper provides strict type inference:
 - **Overloaded GAS Methods**: Methods with multiple overloads (e.g., `Group.hasUser(email: string)` / `Group.hasUser(user: User)`, `Sheet.getRange(...)`, `UrlFetchApp.fetch(...)`) are supported both directly in `mockChain` and inside `DeepPartial` return objects (up to 10 overloads).
   - For overloaded methods, parameters are merged positionally into a single bivariant signature (e.g., `Sheet.getRange` becomes `(rowOrA1: string | number, col?: number, numRows?: number, numColumns?: number) => DeepPartial<Range>`). This allows writing a callback for any individual overload (such as `hasUser: (email: string) => ...`) while preserving contextual typing for unannotated parameters (such as `(url) => ...` without `TS7006`).
   - _Note on trade-off_: Because overloaded parameters are merged positionally, cross-overload parameter combinations that do not belong to a single overload (for example, `(a1: string, col: number)` on `Sheet.getRange`) are permitted, while invalid per-position types, excess required arguments, and mismatched return types are still rejected. Single-signature methods keep strict contravariant parameter checking.
+
+## API Reference & SemVer Policy
+
+### Package Exports
+
+- `@ciderjs/vitest-plugin-gas-mock`:
+  - `mockGas(): Plugin` — Vitest plugin (`name: 'vitest-plugin-gas-mock'`) that registers the global GAS mock setup file.
+  - `mockChain(path, value): void` — Type-safe override helper accepting static `DeepPartial` values, dynamic callbacks, or Vitest `MockInstance` spies (`vi.fn()` / `vi.spyOn()`).
+  - `clearMocks(): void` — Clears all registered `mockChain` overrides between tests.
+  - `type GasRegistry` — Complete type registry of all 64 global GAS services, Advanced Services, and global enums from `@types/google-apps-script`.
+  - `type DeepPartial<T>` — Recursive partial utility type preserving function signatures, positional overload merging (up to 10 overloads), `Date`, and `readonly` arrays.
+- `@ciderjs/vitest-plugin-gas-mock/setup`:
+  - Standalone setup entrypoint that populates `globalThis` with GAS mocks (automatically injected by `mockGas()`, or usable directly in `test.setupFiles`).
+
+### Versioning (`1.x` SemVer)
+
+Starting with `v1.0.0`, this package follows Semantic Versioning (`1.x` stable contract):
+
+- Breaking changes to package `exports` (`.` and `./setup`), exported functions/types, plugin name, or supported runtime/peer ranges (`Node.js ^22.12.0 || ^24.0.0 || >=26.0.0`, `Vitest ^4 || ^5`, `TypeScript >= 5.4`) require a **major** version bump.
+- Backward-compatible features and new upstream GAS services are released in **minor** versions; bug fixes and internal improvements are released in **patch** versions.
+- Removal of retired upstream services dropped by `@types/google-apps-script` may occur in minor/patch updates as needed to preserve upstream typecheck compatibility.
 
 ## How it works
 

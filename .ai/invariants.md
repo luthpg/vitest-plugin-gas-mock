@@ -1,10 +1,10 @@
 # Invariants（破壊厳禁の不変条件）
 
-## 1. Public API & SemVer 契約
+## 1. Public API & SemVer 契約（`v1.0.0` 凍結）
 
-- [`package.json`](../package.json) の `exports`（`.` および `./setup`）と公開関数（`mockGas`, `mockChain`, `clearMocks`）・公開型（`GasRegistry`, `DeepPartial`）の契約を破壊的に変更しない。
-- `mockChain` は静的値・動的コールバック・Vitest `MockInstance<any>` の 3 形式すべてを受け入れ続け、単一シグネチャの反変チェック・オーバーロード GAS メソッド（`Group.hasUser`, `Sheet.getRange`, `UrlFetchApp.fetch` 等）の文脈型推論・`DeepPartial` 戻り値型チェック・不正パス拒否を壊さない。
-- 破壊的変更が必要な場合は、ユーザー合意・メジャーバージョン計画・移行手順の明文化を先に行う。
+- `v1.0.0` で凍結された [`package.json`](../package.json) の `exports`（`.` および `./setup`）、公開関数（`mockGas`, `mockChain`, `clearMocks`）、公開型（`GasRegistry`, `DeepPartial`）、プラグイン名（`'vitest-plugin-gas-mock'`）、および動作要件（`engines.node: "^22.12.0 || ^24.0.0 || >=26.0.0"`、`peerDependencies.vitest: "^4 || ^5"`、`TypeScript >= 5.4`）を `1.x` 帯で破壊的に変更しない。
+- `mockChain` は静的値・動的コールバック・Vitest `MockInstance<any>` の 3 形式および `DeepPartial` 戻り値への再帰 Auto-Proxy Fallback（純粋 Schema/DTO 非干渉・固定データプロパティの Proxy 不変条件保護を含む）を維持し、単一シグネチャの反変チェック・オーバーロード GAS メソッド（最大 10 シグネチャ）の文脈型推論・不正パス拒否を壊さない。
+- 破壊的変更が必要な場合は、ユーザー合意・次期メジャーバージョン（`2.0.0`）計画・移行手順の明文化を先に行う。
 
 ## 2. パッケージング・型整合性
 
