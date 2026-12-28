@@ -13,7 +13,7 @@
 
 ## 1. Environment & Verification Commands
 
-- **Package Manager / Runtime**: `pnpm@10.28.2` / Node.js 24+ / 26+（Vitest `^4 || ^5`, TypeScript 7.1+）。
+- **Package Manager / Runtime**: `pnpm@12.30.1` / Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`（Vitest `^4 || ^5`, TypeScript 7.1+）。
 - **主要コマンド**:
   - `pnpm generate`: `@types/google-apps-script` を解析し `generated/map.json` を生成
   - `pnpm lint` / `pnpm check`: Biome によるリント・フォーマット確認 / 自動修正
@@ -28,7 +28,7 @@
 
 ```text
 src/
-  index.ts            # Public API エントリ (mockGas, mockChain, clearMocks)
+  index.ts            # Public API エントリ (mockGas, mockChain, clearMocks, GasRegistry, DeepPartial)
   plugin.ts           # Vitest プラグイン本体 (mockGas)
   setup.ts            # ./setup エントリ (globalThis への GAS モック展開)
   runtime/            # factory.ts, helpers.ts, loader.ts, types.ts

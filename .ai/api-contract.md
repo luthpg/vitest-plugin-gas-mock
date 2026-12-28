@@ -11,7 +11,7 @@
 
 ### `mockGas(): Plugin`
 
-- Vitest プラグインを返す。`config` フックで `test.setupFiles` に同梱の `setup` ファイルパスを自動追加する。
+- Vitest プラグイン（内部 `name: 'vitest-plugin-gas-mock'`、`v0.5.0` で旧仮称 `'vite-plugin-gasmock'` から改称）を返す。`config` フックで `test.setupFiles` に同梱の `setup` ファイルパスを自動追加する。
 - 既存の `setupFiles`（文字列または配列）を破壊せず末尾に追加する。
 
 ### `mockChain<P extends string, Target = Get<GasRegistry, P>>(path: P, value: MockChainValue<NoInfer<Target>>): void`
@@ -29,8 +29,9 @@
 
 - `mockChain` で登録したすべてのオーバーライドを `overrideRegistry.clear()` で初期化する（テスト間の状態分離用）。
 
-## 公開型契約（[`src/runtime/types.ts`](../src/runtime/types.ts)）
+## 公開型契約（[`src/index.ts`](../src/index.ts) / [`src/runtime/types.ts`](../src/runtime/types.ts)）
 
+- [`src/index.ts`](../src/index.ts) からは **`GasRegistry`** と **`DeepPartial`** の 2 型のみを `export type` で明示公開する（`Get`, `MockChainValue`, `DeepPartialFunction`, `OverloadReturnType` は内部補助型）。
 - **`GasRegistry`**: `@types/google-apps-script` に存在するすべての有効グローバル宣言（`console`・内部型 `Date2` を除く全 64 件）を網羅するインターフェース。標準サービス（`SpreadsheetApp`, `DriveApp`, `UrlFetchApp`, `ScriptApp`, `MailApp`, `Session`, `Browser`, `Logger`, `HtmlService`, `ContentService`, `PropertiesService`, `CacheService`, `LockService`, `Utilities` 等）、アドオンサービス（`AddOnsResponseService`, `ConferenceDataService`）、グローバル Enum（`Charset`, `DigestAlgorithm`, `MacAlgorithm`, `RsaAlgorithm`）、`@deprecated` TSDoc 付きレガシーグローバル（`ScriptProperties`, `UserProperties`）、および全 Advanced Services（`Sheets`, `Slides`, `Gmail`, `Drive`, `Drive_v2`, `People`, `Tasks`, `YouTube`, `Admin*` 等）を含む。
 - **`DeepPartial<T>`**:
   - 単一シグネチャ関数は引数型（反変性・パラメータ名）をそのまま保持し、戻り値型に再帰的に `DeepPartial` を適用する（`{}` に潰さない）。

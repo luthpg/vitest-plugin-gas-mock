@@ -1,6 +1,6 @@
 {
   "name": "@ciderjs/vitest-plugin-gas-mock",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Vitest plugin to mock Google Apps Script environment",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -53,10 +53,14 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com:luthpg/vitest-plugin-gas-mock.git"
+    "url": "git+https://github.com/luthpg/vitest-plugin-gas-mock.git"
   },
+  "homepage": "https://github.com/luthpg/vitest-plugin-gas-mock#readme",
   "bugs": {
     "url": "https://github.com/luthpg/vitest-plugin-gas-mock/issues"
+  },
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   },
   "packageManager": "pnpm@12.30.1",
   "devDependencies": {
