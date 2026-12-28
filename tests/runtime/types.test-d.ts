@@ -1,4 +1,8 @@
 import { describe, expectTypeOf, it, vi } from 'vitest';
+import type {
+  DeepPartial as PublicDeepPartial,
+  GasRegistry as PublicGasRegistry,
+} from '../../src/index';
 import { mockChain } from '../../src/runtime/helpers';
 import type { DeepPartial, GasRegistry, Get } from '../../src/runtime/types';
 
@@ -828,5 +832,14 @@ describe('mockChain type inference', () => {
       fn: (_a: string, _b: number, _extra: boolean) => {},
     };
     void [optLeadingInvalidType, optLeadingTooMany];
+  });
+});
+
+describe('Public entrypoint type exports', () => {
+  it('re-exports DeepPartial and GasRegistry from src/index.ts', () => {
+    expectTypeOf<PublicGasRegistry>().toEqualTypeOf<GasRegistry>();
+    expectTypeOf<
+      PublicDeepPartial<{ id: string; nested: { count: number } }>
+    >().toEqualTypeOf<DeepPartial<{ id: string; nested: { count: number } }>>();
   });
 });

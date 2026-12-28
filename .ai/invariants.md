@@ -2,7 +2,7 @@
 
 ## 1. Public API & SemVer 契約
 
-- [`package.json`](../package.json) の `exports`（`.` および `./setup`）と公開関数（`mockGas`, `mockChain`, `clearMocks`）のシグネチャを破壊的に変更しない。
+- [`package.json`](../package.json) の `exports`（`.` および `./setup`）と公開関数（`mockGas`, `mockChain`, `clearMocks`）・公開型（`GasRegistry`, `DeepPartial`）の契約を破壊的に変更しない。
 - `mockChain` は静的値・動的コールバック・Vitest `MockInstance<any>` の 3 形式すべてを受け入れ続け、単一シグネチャの反変チェック・オーバーロード GAS メソッド（`Group.hasUser`, `Sheet.getRange`, `UrlFetchApp.fetch` 等）の文脈型推論・`DeepPartial` 戻り値型チェック・不正パス拒否を壊さない。
 - 破壊的変更が必要な場合は、ユーザー合意・メジャーバージョン計画・移行手順の明文化を先に行う。
 
@@ -27,6 +27,6 @@
 
 ## 5. CI/CD・リリース整合性
 
-- PR / `main` push 検証（[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)）は Node.js 24.x / 26.x で実行し、`actions/checkout` に `fetch-depth: 0` を設定した上で `pnpm run ci`（`lint` / `typecheck` / `test` / `build`）、tarball クリーン性検証（Node.js 24）、`pnpm check:knowledge`、`pnpm check:doc-sync -- --base ... --ci` を通過させる。
+- PR / `main` push 検証（[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)）は Node.js 22.x / 24.x / 26.x（`engines.node: "^22.12.0 || ^24.0.0 || >=26.0.0"`）で実行し、`actions/checkout` に `fetch-depth: 0` を設定した上で `pnpm run ci`（`lint` / `typecheck` / `test` / `build`）、tarball クリーン性検証（Node.js 24）、`pnpm check:knowledge`、`pnpm check:doc-sync -- --base ... --ci` を通過させる。
 - リリースワークフロー（[`.github/workflows/publish.yml`](../.github/workflows/publish.yml)）は Node.js 24.x で実行し、タグ名と `package.json` `version` の一致確認、`npm publish --provenance --access public --ignore-scripts`（プレリリースは `--tag next`）、最小権限（`contents: read`, `id-token: write`）を維持する。
 - GitHub Actions の外部アクション参照は `gh actions-lock`（[`.github/workflows/actions.lock`](../.github/workflows/actions.lock)）でコミット SHA にピン留めする。

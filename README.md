@@ -21,7 +21,7 @@ Vitest plugin to mock Google Apps Script (GAS) environment.
 pnpm add -D @ciderjs/vitest-plugin-gas-mock
 ```
 
-> **Requirements**: Vitest `^4 || ^5`, TypeScript `>= 5.4` (`mockChain` uses the built-in `NoInfer` utility type).
+> **Requirements**: Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, Vitest `^4 || ^5`, TypeScript `>= 5.4` (`mockChain` uses the built-in `NoInfer` utility type).
 
 ## Setup
 
@@ -38,6 +38,8 @@ export default defineConfig({
   },
 });
 ```
+
+> **Note (`v0.5.0`)**: The internal plugin `name` was renamed from `'vite-plugin-gasmock'` to `'vitest-plugin-gas-mock'`. Normal `plugins: [mockGas()]` usage is unaffected; update any custom plugin-filtering config that checks `plugin.name` directly. Public utility types `GasRegistry` and `DeepPartial` are also exported from the package root.
 
 ## Usage
 

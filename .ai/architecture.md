@@ -12,7 +12,7 @@ generator/
   analyzer.ts     # ts-morph で @types/google-apps-script を解析し generated/map.json を出力
 
 src/
-  index.ts        # 公開エントリ "." (mockGas, mockChain, clearMocks)
+  index.ts        # 公開エントリ "." (mockGas, mockChain, clearMocks, GasRegistry, DeepPartial)
   plugin.ts       # Vitest Plugin: config.test.setupFiles に dist/setup を自動追加
   setup.ts        # 公開エントリ "./setup": classMap 全キーおよび FQN 衝突グローバル (例: Browser) を globalThis へ展開
   runtime/

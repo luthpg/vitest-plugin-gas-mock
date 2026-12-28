@@ -8,7 +8,7 @@ export function mockGas(): Plugin {
   const setupFilePath = resolve(__dirname, 'setup');
 
   return {
-    name: 'vite-plugin-gasmock',
+    name: 'vitest-plugin-gas-mock',
     config: (config) => {
       const setupFiles = config.test?.setupFiles || [];
       const newSetupFiles = Array.isArray(setupFiles)
