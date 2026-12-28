@@ -61,6 +61,7 @@ function extractExpectedNamespace(
     .replace(/\s*\|\s*null\b/g, '')
     .trim();
 
+  // Standard Services / Global Enums: GoogleAppsScript.<TopNamespace>.<Member>
   const threePartMatch = normalized.match(
     /^GoogleAppsScript\.([A-Za-z0-9_]+)\.[A-Za-z0-9_]+/,
   );
@@ -68,7 +69,14 @@ function extractExpectedNamespace(
     return threePartMatch[1];
   }
 
-  if (fileSubNamespaces.length === 1) {
+  // Advanced Services: GoogleAppsScript.<Interface> (e.g. Drive, Drive_v2).
+  // The 2nd segment names an interface directly under GoogleAppsScript, while
+  // its Collection/Schema types live in the file's single top-level sub-namespace
+  // (e.g. drive_v3.d.ts -> Drive_v3, drive_v2.d.ts -> Drive).
+  const isTwoPartGasInterfaceRef = /^GoogleAppsScript\.[A-Za-z0-9_]+$/.test(
+    normalized,
+  );
+  if (isTwoPartGasInterfaceRef && fileSubNamespaces.length === 1) {
     return fileSubNamespaces[0];
   }
 
