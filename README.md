@@ -137,7 +137,7 @@ describe('Multi-layer chain mocking', () => {
 });
 ```
 
-- **Auto-Proxy Fallback**: When a `mockChain` override returns a plain `DeepPartial` object (or array of partial objects) for a GAS class with methods, any unmocked GAS methods or nested enums automatically fall back to `createMock` spies recursively, and nested `vi.fn()` mocks retain their spy state.
+- **Auto-Proxy Fallback**: When a `mockChain` override returns a plain `DeepPartial` object (or array of partial objects) for a GAS class with methods, any unmocked GAS methods or nested enums automatically fall back to `createMock` spies recursively. Nested `vi.fn()` methods that return chainable GAS classes are wrapped in a lightweight `apply` Proxy so their return values also receive recursive fallback: call history, `mockReturnValue`, and repeated property-access stability (`sheet.getRange === sheet.getRange`) are preserved, though strict reference equality against the original function (`expect(sheet.getRange).toBe(spy)`) differs (assert against `spy` or `sheet.getRange` directly).
 - **Pure Schema / DTO Safety**: Pure data objects without methods (such as Advanced Service responses like `Drive.Files.list`) are returned as plain objects as-is so omitted optional fields remain `undefined`.
 
 #### Stateful Mocking with Closures

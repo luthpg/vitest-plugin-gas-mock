@@ -336,4 +336,58 @@ describe('Dynamic Mock Behavior', () => {
       clearMocks();
     }
   });
+
+  it('should preserve Proxy invariants for frozen partial objects and inherited Object.prototype properties', () => {
+    try {
+      // Frozen partial object must not throw TypeError on non-configurable, non-writable method reads
+      const frozenGetRange = () => ({ getValue: () => 1 });
+      const frozenSheet = Object.freeze({
+        getRange: frozenGetRange,
+      });
+      mockChain(
+        'SpreadsheetApp.getActiveSpreadsheet.getActiveSheet',
+        frozenSheet,
+      );
+
+      const sheetFromFrozen =
+        SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+      expect(sheetFromFrozen.getRange).toBe(frozenGetRange);
+      expect(sheetFromFrozen.getRange('A1').getValue()).toBe(1);
+      sheetFromFrozen.activate();
+      expect(sheetFromFrozen.activate).toHaveBeenCalledTimes(1);
+
+      clearMocks();
+
+      // Freezing after initial cached proxy read must still respect the Proxy invariant
+      const mutableSheet: Record<string, unknown> = {
+        getRange: () => ({ getValue: () => 2 }),
+      };
+      mockChain(
+        'SpreadsheetApp.getActiveSpreadsheet.getActiveSheet',
+        mutableSheet,
+      );
+      const liveSheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+      expect(liveSheet.getRange('A1').getValue()).toBe(2);
+      Object.freeze(mutableSheet);
+      expect(liveSheet.getRange).toBe(mutableSheet.getRange);
+
+      clearMocks();
+
+      // Inherited Object.prototype members must not be intercepted as GAS members
+      mockChain('SpreadsheetApp.getActiveSpreadsheet.getActiveSheet', () => ({
+        getName: () => 'Sheet1',
+      }));
+      const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+      expect(String(sheet)).toBe('[object Object]');
+      expect(`${sheet}`).toBe('[object Object]');
+      expect(sheet.constructor).toBe(Object);
+
+      // Standard GAS Proxy with properties (e.g., Ui) must also not intercept Object.prototype members
+      const ui = SpreadsheetApp.getUi();
+      expect(typeof ui.toString()).toBe('string');
+      expect(ui.constructor).toBe(Function);
+    } finally {
+      clearMocks();
+    }
+  });
 });

@@ -26,6 +26,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
+function hasOwn(obj: object | undefined, key: PropertyKey): boolean {
+  return (
+    obj !== undefined && Object.getOwnPropertyDescriptor(obj, key) !== undefined
+  );
+}
+
 function isPrimitiveOrLiteralType(type: string): boolean {
   const normalized = type.toLowerCase();
   return PRIMITIVE_RETURN_TYPES.has(normalized) || normalized.startsWith('{');
@@ -136,13 +142,13 @@ function resolveNamespaceFqn(
     if (namespaceNestedMatch) {
       return namespaceNestedMatch;
     }
-    if (classMap[exactFqn]) {
+    if (hasOwn(classMap, exactFqn)) {
       return exactFqn;
     }
     return undefined;
   }
 
-  if (classMap[exactFqn]) {
+  if (hasOwn(classMap, exactFqn)) {
     return exactFqn;
   }
 
@@ -181,7 +187,7 @@ export function resolveFqn(
 
   // 推測できない場合は、最も一般的な Spreadsheet 名前空間を優先する
   const spreadsheetFqn = `Spreadsheet.${className}`;
-  if (classMap[spreadsheetFqn]) {
+  if (hasOwn(classMap, spreadsheetFqn)) {
     return spreadsheetFqn;
   }
 
@@ -192,7 +198,7 @@ function resolveClassEntry(
   className: string,
   path: string,
 ): { actualClassName: string; classDef: MapEntry | undefined } {
-  let classDef = classMap[className];
+  let classDef = hasOwn(classMap, className) ? classMap[className] : undefined;
   let actualClassName = className;
 
   // チェーン内部での戻り値型解決時は、同名ルートサービス/Enum よりも呼び出し元サービスの名前空間 FQN を優先する
@@ -232,15 +238,11 @@ function resolveClassEntry(
  */
 function wrapPartialObject(
   value: Record<string, unknown>,
-  className: string,
+  actualClassName: string,
+  classDef: MapEntry,
   path: string,
 ): Record<string, unknown> {
   if (wrappedPartials.has(value)) {
-    return value;
-  }
-
-  const { actualClassName, classDef } = resolveClassEntry(className, path);
-  if (!hasMethods(classDef)) {
     return value;
   }
 
@@ -267,12 +269,18 @@ function wrapPartialObject(
       }
 
       const paramName = String(prop);
+      const ownDesc = Object.getOwnPropertyDescriptor(target, prop);
 
-      if (Object.getOwnPropertyDescriptor(target, prop) !== undefined) {
+      if (ownDesc !== undefined) {
         const ownValue = Reflect.get(target, prop, receiver);
-        const methodDef = classDef.m?.[paramName];
+        const isFrozenDataProperty =
+          'value' in ownDesc && !ownDesc.configurable && !ownDesc.writable;
+        const methodDef = hasOwn(classDef.m, paramName)
+          ? classDef.m?.[paramName]
+          : undefined;
 
         if (
+          !isFrozenDataProperty &&
           typeof ownValue === 'function' &&
           methodDef?.rt &&
           !isPrimitiveOrLiteralType(methodDef.rt)
@@ -299,10 +307,10 @@ function wrapPartialObject(
       }
 
       const isKnownGasMember = Boolean(
-        classDef.m?.[paramName] ||
-          classDef.p?.[paramName] ||
-          (classDef.v && paramName in classDef.v) ||
-          classMap[`${actualClassName}.${paramName}`],
+        hasOwn(classDef.m, paramName) ||
+          hasOwn(classDef.p, paramName) ||
+          hasOwn(classDef.v, paramName) ||
+          hasOwn(classMap, `${actualClassName}.${paramName}`),
       );
       if (isKnownGasMember) {
         return getFallbackMock()[paramName];
@@ -318,14 +326,21 @@ function wrapPartialObject(
 
 function wrapValueByDims(
   value: unknown,
-  returnType: string,
+  actualClassName: string,
+  classDef: MapEntry,
   dims: number,
   path: string,
 ): unknown {
   if (dims > 0 && Array.isArray(value)) {
     let changed = false;
     const mapped = value.map((item) => {
-      const wrappedItem = wrapValueByDims(item, returnType, dims - 1, path);
+      const wrappedItem = wrapValueByDims(
+        item,
+        actualClassName,
+        classDef,
+        dims - 1,
+        path,
+      );
       if (wrappedItem !== item) {
         changed = true;
       }
@@ -335,7 +350,7 @@ function wrapValueByDims(
   }
 
   if (isPlainObject(value)) {
-    return wrapPartialObject(value, returnType, path);
+    return wrapPartialObject(value, actualClassName, classDef, path);
   }
 
   return value;
@@ -347,16 +362,21 @@ function wrapOverrideResult(
   path: string,
 ): unknown {
   if (
+    typeof value !== 'object' ||
     value === null ||
-    value === undefined ||
     !methodDef.rt ||
     isPrimitiveOrLiteralType(methodDef.rt)
   ) {
     return value;
   }
 
+  const { actualClassName, classDef } = resolveClassEntry(methodDef.rt, path);
+  if (!hasMethods(classDef)) {
+    return value;
+  }
+
   const dims = methodDef.d || (methodDef.ii === 1 ? 1 : 0);
-  return wrapValueByDims(value, methodDef.rt, dims, path);
+  return wrapValueByDims(value, actualClassName, classDef, dims, path);
 }
 
 /**
@@ -406,18 +426,18 @@ export function createMock<T = any>(
       const paramName = String(prop);
 
       // 1. プロパティ定義にあるか確認
-      if (classDef.p?.[paramName]) {
+      if (hasOwn(classDef.p, paramName) && classDef.p) {
         const propType = classDef.p[paramName].t;
         return resolveReturnValue(propType, `${path}.${paramName}`);
       }
 
       // 2. Enumメンバーか確認 (analyzerでmembersが抽出されている場合)
-      if (classDef.v && paramName in classDef.v) {
+      if (hasOwn(classDef.v, paramName) && classDef.v) {
         return classDef.v[paramName];
       }
 
       // 3. メソッドか確認
-      if (classDef.m?.[paramName]) {
+      if (hasOwn(classDef.m, paramName) && classDef.m) {
         const methodDef = classDef.m[paramName];
 
         // すでに値がセットされていればそれを返す
@@ -468,7 +488,7 @@ export function createMock<T = any>(
       // 4. ネストされたクラスやEnumの可能性を考慮してcreateMockを再帰的に呼ぶ
       // classNameを "Parent.Child" 形式で探してみる
       const nestedClassName = `${actualClassName}.${paramName}`;
-      if (classMap[nestedClassName]) {
+      if (hasOwn(classMap, nestedClassName)) {
         return createMock(nestedClassName, `${path}.${paramName}`);
       }
 
