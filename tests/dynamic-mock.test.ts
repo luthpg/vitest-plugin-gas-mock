@@ -373,6 +373,34 @@ describe('Dynamic Mock Behavior', () => {
 
       clearMocks();
 
+      // Self-memoizing getter that redefines itself as non-configurable & non-writable on first read
+      const memoizedGetRange = () => ({ getValue: () => 3 });
+      const lazySheet: Record<string, unknown> = {};
+      Object.defineProperty(lazySheet, 'getRange', {
+        configurable: true,
+        get() {
+          Object.defineProperty(lazySheet, 'getRange', {
+            value: memoizedGetRange,
+            writable: false,
+            configurable: false,
+          });
+          return memoizedGetRange;
+        },
+      });
+      mockChain(
+        'SpreadsheetApp.getActiveSpreadsheet.getActiveSheet',
+        lazySheet,
+      );
+      const sheetFromLazy =
+        SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+      expect(sheetFromLazy.getRange).toBe(memoizedGetRange);
+      expect(sheetFromLazy.getRange('A1').getValue()).toBe(3);
+      expect(sheetFromLazy.getRange).toBe(memoizedGetRange);
+      sheetFromLazy.activate();
+      expect(sheetFromLazy.activate).toHaveBeenCalledTimes(1);
+
+      clearMocks();
+
       // Inherited Object.prototype members must not be intercepted as GAS members
       mockChain('SpreadsheetApp.getActiveSpreadsheet.getActiveSheet', () => ({
         getName: () => 'Sheet1',

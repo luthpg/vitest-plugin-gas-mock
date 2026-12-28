@@ -273,8 +273,15 @@ function wrapPartialObject(
 
       if (ownDesc !== undefined) {
         const ownValue = Reflect.get(target, prop, receiver);
+        const currentDesc =
+          'get' in ownDesc
+            ? Object.getOwnPropertyDescriptor(target, prop)
+            : ownDesc;
         const isFrozenDataProperty =
-          'value' in ownDesc && !ownDesc.configurable && !ownDesc.writable;
+          currentDesc !== undefined &&
+          'value' in currentDesc &&
+          !currentDesc.configurable &&
+          !currentDesc.writable;
         const methodDef = hasOwn(classDef.m, paramName)
           ? classDef.m?.[paramName]
           : undefined;
