@@ -23,7 +23,7 @@
   2. 静的戻り値: `DeepPartial<OverloadReturnType<Target>>`（全オーバーロードの戻り値型ユニオン）
   3. Vitest モック関数: `MockInstance<any>`（`vi.fn()`, `ReturnType<typeof vi.fn>`, `vi.spyOn()` 等）
 - `Target` が `GasRegistry` に存在しない場合でも第 2 型引数で明示指定可能。パス不正で `Target = never` となる場合は型エラーとする。
-- **Auto-Proxy Fallback**: メソッドを持つ GAS クラスを返すオーバーライドがプレーンオブジェクト（`DeepPartial`）またはその配列を返した場合、ユーザー定義メンバーを優先しつつ未指定の GAS メンバーを `createMock` Proxy へ再帰的にフォールバックする（下位 `mockChain` オーバーライドも維持）。ネスト内のチェーン可能な `vi.fn()` メソッドは再帰ラップのため `apply` Proxy で包まれるため、スパイ状態・呼び出し履歴・同一プロパティ参照安定性は維持されるが、元関数との `===` 参照同一性は変わる（固定データプロパティ `configurable: false && writable: false` は Proxy 不変条件に従い元関数をそのまま返し、その戻り値には再帰フォールバック・下位 `mockChain` 解決を適用しない）。メソッドを持たない純粋 Schema / DTO オブジェクト（例: `Drive.Files.list` の戻り値）はプレーンオブジェクトのまま返す。
+- **Auto-Proxy Fallback**: メソッドを持つ GAS クラスを返すオーバーライドがプレーンオブジェクト（`DeepPartial`）またはその配列を返した場合、ユーザー定義メンバーを優先しつつ未指定の GAS メンバーを `createMock` Proxy へ再帰的にフォールバックする（下位 `mockChain` オーバーライドも維持）。返却されたプレーンオブジェクトは透過 Proxy でラップされるため、元の生オブジェクトとの厳密な参照同一性（`===` / `!==`、`Set.delete`、`filter(t => t !== target)` 等）は一致しない（実 GAS 同様に `getUniqueId()` / `getId()` / `getSheetId()` 等の ID 比較、または `isPlainObject` 対象外のクラスインスタンス利用を推奨）。ネスト内のチェーン可能な `vi.fn()` メソッドは再帰ラップのため `apply` Proxy で包まれるため、スパイ状態・呼び出し履歴・同一プロパティ参照安定性は維持されるが、元関数との `===` 参照同一性は変わる（固定データプロパティ `configurable: false && writable: false` は Proxy 不変条件に従い元関数をそのまま返し、その戻り値には再帰フォールバック・下位 `mockChain` 解決を適用しない）。メソッドを持たない純粋 Schema / DTO オブジェクト（例: `Drive.Files.list` の戻り値）はプレーンオブジェクトのまま返す。
 
 ### `clearMocks(): void`
 
@@ -41,7 +41,8 @@
   - 一般オブジェクトは全プロパティをオプショナルかつ再帰的に `DeepPartial` 化する。
 - **`Get<T, P>`**: ユニオン分配と `NonNullable<T>` を適用し、`| undefined` を持つ Advanced Services や異戻り値オーバーロード（例: `Drive_v2.Files.get` の `File | string`）を含むメソッドチェーンも安全に解決する。
 
-## 非推奨・破壊的変更ポリシー
+## 非推奨・破壊的変更ポリシー（`1.x` SemVer 安定版契約）
 
-- 公開関数・エクスポートパスの削除や引数・戻り値型の非互換変更は SemVer メジャー変更とする（`0.x` 帯での機能追加・公開 API 拡充はマイナーバージョンアップとする。例: `0.3.0`）。
-- `@types/google-apps-script` の更新により削除された Advanced Service 型は、`GasRegistry` 上でビルドエラーを起こさないよう整合を取る。
+- `v1.0.0` 以降、SemVer `1.x` 安定版ポリシーを適用する。エクスポートパス（`.` / `./setup`）・公開関数（`mockGas`, `mockChain`, `clearMocks`）・公開型（`GasRegistry`, `DeepPartial`）・プラグイン内部名（`'vitest-plugin-gas-mock'`）・サポート要件（Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`、Vitest `^4 || ^5`、TypeScript `>= 5.4`）の削除や非互換変更はメジャーバージョンアップ（`2.0.0`）とする。
+- 後方互換を保つ機能追加・新規 GAS サービス追従・オプション拡充はマイナーバージョンアップ（`1.x.0`）、バグ修正・内部改善はパッチバージョンアップ（`1.0.x`）とする。
+- `@types/google-apps-script` の更新により廃止・削除された上流サービス型（旧 Advanced Services 等）は、`GasRegistry` 上でビルド・型チェックエラーを起こさないよう上流同期として整合を取る。
