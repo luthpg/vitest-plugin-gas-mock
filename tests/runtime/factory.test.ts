@@ -259,4 +259,48 @@ describe('factory integration', () => {
     clearMocks();
     expect(sheets.Spreadsheets.Values).not.toBe(reRegistered);
   });
+
+  test('should support vi.spyOn on GAS methods and restore cleanly', () => {
+    const ssApp = createMock('SpreadsheetApp', 'SpreadsheetApp') as any;
+
+    // 事前アクセス後の vi.spyOn / mockRestore / 再スパイ
+    ssApp.flush();
+    const spy = vi.spyOn(ssApp, 'flush');
+    ssApp.flush();
+    expect(spy).toHaveBeenCalledTimes(2);
+
+    spy.mockRestore();
+    const secondSpy = vi.spyOn(ssApp, 'flush');
+    ssApp.flush();
+    expect(secondSpy).toHaveBeenCalledTimes(1);
+    secondSpy.mockRestore();
+
+    // 未アクセス状態での vi.spyOn と mockRestore 後のメソッドチェーン維持
+    const chainSpy = vi.spyOn(ssApp, 'getActiveSpreadsheet');
+    expect(ssApp.getActiveSpreadsheet().getName()).toBe('');
+    expect(chainSpy).toHaveBeenCalledTimes(1);
+
+    chainSpy.mockRestore();
+    expect(ssApp.getActiveSpreadsheet().getName()).toBe('');
+  });
+
+  test('should support vi.spyOn on explicitly assigned methods and restore the assigned function', () => {
+    const ssApp = createMock('SpreadsheetApp', 'SpreadsheetApp') as any;
+    let calls = 0;
+    const customImpl = () => {
+      calls += 1;
+      return 'custom';
+    };
+
+    ssApp.flush = customImpl;
+    const spy = vi.spyOn(ssApp, 'flush');
+    expect(ssApp.flush()).toBe('custom');
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(calls).toBe(1);
+
+    spy.mockRestore();
+    expect(ssApp.flush).toBe(customImpl);
+    expect(ssApp.flush()).toBe('custom');
+    expect(calls).toBe(2);
+  });
 });

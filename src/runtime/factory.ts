@@ -441,6 +441,62 @@ export function createMock<T = any>(
   const nestedCache = new Map<string, unknown>();
   const overrideCache = new Map<string, { version: number; value: unknown }>();
 
+  const getOrCreateMethod = (paramName: string) => {
+    const methodDef = classDef.m?.[paramName];
+    if (!methodDef) {
+      return undefined;
+    }
+
+    // 専用 Map キャッシュから取得（Function.prototype 同名メソッド衝突を回避）
+    const cached = methodCache.get(paramName);
+    if (cached) {
+      // vi.resetAllMocks() / mockReset: true で実装がクリアされた場合はデフォルト実装を復元
+      if (cached.fn.getMockImplementation() === undefined) {
+        cached.fn.mockImplementation(cached.defaultImpl);
+      }
+      return cached.fn;
+    }
+
+    const methodPath = nextPath(path, paramName);
+    const defaultImpl = (..._args: unknown[]) => {
+      // オーバーライドを確認
+      const override = getOverride(methodPath);
+      if (override.hasOverride) {
+        const overrideValue = override.value;
+        const rawResult =
+          typeof overrideValue === 'function'
+            ? overrideValue(..._args)
+            : overrideValue;
+        return wrapOverrideResult(rawResult, methodDef, methodPath);
+      }
+
+      // メソッド実行時の戻り値
+      if (methodDef.rt) {
+        if (methodDef.rt === 'void') {
+          return undefined;
+        }
+        const dims = methodDef.d || (methodDef.ii === 1 ? 1 : 0);
+        const baseValue = resolveReturnValue(methodDef.rt, methodPath);
+
+        let result = baseValue;
+        for (let i = 0; i < dims; i++) {
+          result = [result];
+        }
+        return result;
+      }
+
+      return undefined; // void or no return type
+    };
+
+    const mockFn = vi.fn(defaultImpl);
+
+    // モック名を設定（デバッグ用）
+    mockFn.mockName(methodPath);
+
+    methodCache.set(paramName, { fn: mockFn, defaultImpl });
+    return mockFn;
+  };
+
   const proxy = new Proxy(target, {
     get: (target, prop, receiver) => {
       // シンボルや特殊なプロパティへのアクセスは無視
@@ -498,56 +554,7 @@ export function createMock<T = any>(
 
       // 3. メソッドか確認
       if (hasOwn(classDef.m, paramName) && classDef.m) {
-        const methodDef = classDef.m[paramName];
-
-        // 専用 Map キャッシュから取得（Function.prototype 同名メソッド衝突を回避）
-        const cached = methodCache.get(paramName);
-        if (cached) {
-          // vi.resetAllMocks() / mockReset: true で実装がクリアされた場合はデフォルト実装を復元
-          if (cached.fn.getMockImplementation() === undefined) {
-            cached.fn.mockImplementation(cached.defaultImpl);
-          }
-          return cached.fn;
-        }
-
-        const methodPath = nextPath(path, paramName);
-        const defaultImpl = (..._args: unknown[]) => {
-          // オーバーライドを確認
-          const override = getOverride(methodPath);
-          if (override.hasOverride) {
-            const overrideValue = override.value;
-            const rawResult =
-              typeof overrideValue === 'function'
-                ? overrideValue(..._args)
-                : overrideValue;
-            return wrapOverrideResult(rawResult, methodDef, methodPath);
-          }
-
-          // メソッド実行時の戻り値
-          if (methodDef.rt) {
-            if (methodDef.rt === 'void') {
-              return undefined;
-            }
-            const dims = methodDef.d || (methodDef.ii === 1 ? 1 : 0);
-            const baseValue = resolveReturnValue(methodDef.rt, methodPath);
-
-            let result = baseValue;
-            for (let i = 0; i < dims; i++) {
-              result = [result];
-            }
-            return result;
-          }
-
-          return undefined; // void or no return type
-        };
-
-        const mockFn = vi.fn(defaultImpl);
-
-        // モック名を設定（デバッグ用）
-        mockFn.mockName(methodPath);
-
-        methodCache.set(paramName, { fn: mockFn, defaultImpl });
-        return mockFn;
+        return getOrCreateMethod(paramName);
       }
 
       // 4. ネストされたクラスやEnumの可能性を考慮してcreateMockを再帰的に呼ぶ
@@ -584,6 +591,65 @@ export function createMock<T = any>(
 
       // 5. 定義にないプロパティ
       return Reflect.get(target, prop, receiver);
+    },
+
+    has: (target, prop) => {
+      if (
+        typeof prop === 'string' &&
+        prop !== 'then' &&
+        prop !== 'toJSON' &&
+        (assignedProps.has(prop) || hasOwn(classDef.m, prop))
+      ) {
+        return true;
+      }
+      return Reflect.has(target, prop);
+    },
+
+    getOwnPropertyDescriptor: (target, prop) => {
+      if (typeof prop === 'string' && prop !== 'then' && prop !== 'toJSON') {
+        const targetDesc = Object.getOwnPropertyDescriptor(target, prop);
+        if (targetDesc && !targetDesc.configurable) {
+          return targetDesc;
+        }
+        if (assignedProps.has(prop)) {
+          return {
+            configurable: true,
+            enumerable: true,
+            writable: true,
+            value: assignedProps.get(prop),
+          };
+        }
+        if (hasOwn(classDef.m, prop) && classDef.m) {
+          return {
+            configurable: true,
+            enumerable: true,
+            writable: true,
+            value: getOrCreateMethod(prop),
+          };
+        }
+      }
+      return Reflect.getOwnPropertyDescriptor(target, prop);
+    },
+
+    defineProperty: (target, prop, descriptor) => {
+      if (
+        typeof prop === 'string' &&
+        prop !== 'then' &&
+        prop !== 'toJSON' &&
+        'value' in descriptor &&
+        descriptor.configurable !== false
+      ) {
+        const targetDesc = Object.getOwnPropertyDescriptor(target, prop);
+        if (!targetDesc || targetDesc.configurable) {
+          if (methodCache.get(prop)?.fn === descriptor.value) {
+            assignedProps.delete(prop);
+          } else {
+            assignedProps.set(prop, descriptor.value);
+          }
+          return true;
+        }
+      }
+      return Reflect.defineProperty(target, prop, descriptor);
     },
 
     set: (target, prop, value, receiver) => {
