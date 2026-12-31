@@ -168,7 +168,21 @@ jobs:
           trap 'rm -rf "$TMP_DIR" "$TARBALL_ABS"' EXIT
           cd "$TMP_DIR"
           npm init -y >/dev/null
-          npm install --no-audit --no-fund "$TARBALL_ABS" @types/google-apps-script vitest typescript
+          npm install --no-audit --no-fund "$TARBALL_ABS" @types/google-apps-script @types/node vitest typescript
+          cat <<'EOF' > tsconfig.json
+          {
+            "compilerOptions": {
+              "strict": true,
+              "noEmit": true,
+              "module": "esnext",
+              "moduleResolution": "bundler",
+              "target": "es2022",
+              "lib": ["ES2022"],
+              "types": ["google-apps-script", "node"]
+            },
+            "include": ["smoke.ts"]
+          }
+          EOF
           cat <<'EOF' > smoke.ts
           import {
             clearMocks,
@@ -186,7 +200,7 @@ jobs:
           type _Partial = DeepPartial<{ name: string }>;
           void plugin;
           EOF
-          npx tsc --noEmit --strict --moduleResolution bundler --module esnext --target es2022 smoke.ts
+          npx tsc --noEmit
 
   vitest4-compat:
     name: Vitest 4 Compatibility (Node.js 24)
