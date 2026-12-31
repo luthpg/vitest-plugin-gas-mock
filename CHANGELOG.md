@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-31
+
 ### Fixed
 
-- **`mockGas()` `test.setupFiles` ordering and deduplication (`src/plugin.ts`)**: Mutate `config.test.setupFiles` in place (returning `void`) and prepend the bundled setup file without duplicates so user `setupFiles` run once and have GAS globals available during setup.
+- **`mockGas()` `test.setupFiles` ordering and deduplication (`src/plugin.ts`)**: Mutate `config.test.setupFiles` in place (returning `void`) and prepend the bundled setup file without duplicates so user `setupFiles` run once and have GAS globals available during setup (unless `sequence.setupFiles` is `'parallel'`).
 - **Property and nested class Proxy caching (`src/runtime/factory.ts`)**: Cache resolved proxies for `classDef.p` (e.g., `Sheets.Spreadsheets.Values`) and nested classes (`nestedClassName`) per mock instance so spy assertions (`toHaveBeenCalled()`, etc.) observe the same mock reference across accesses, and restore default mock implementations automatically after `vi.resetAllMocks()` / `mockReset: true`.
-- **`Function.prototype` method name collisions (`src/runtime/factory.ts`)**: Replace `Reflect.has(target, prop)` / direct target assignment with an internal `Map` cache so GAS methods named `apply`, `call`, `bind`, `name`, `length`, or `toString` are mocked properly.
-- **Property-level `mockChain` overrides (`src/runtime/factory.ts`)**: Honor `getOverride` on `classDef.p` property definitions (including Auto-Proxy Fallback for GAS class properties).
+- **`Function.prototype` method name collisions, direct assignment, and `vi.spyOn` support (`src/runtime/factory.ts`)**: Replace `Reflect.has(target, prop)` / direct target assignment with internal `Map` caches (`methodCache` / `assignedProps`) and Proxy traps (`has`, `getOwnPropertyDescriptor`, `defineProperty`, `set`, `deleteProperty`) so GAS methods named `apply`, `call`, `bind`, `name`, `length`, or `toString` are mocked properly while preserving explicit assignment, `delete`, and `vi.spyOn` / `mockRestore()`.
+- **Property-level `mockChain` overrides (`src/runtime/factory.ts`, `src/runtime/helpers.ts`)**: Honor `getOverride` on `classDef.p` property definitions (including Auto-Proxy Fallback for GAS class properties) with versioned caching until re-registration or `clearMocks()`.
 - **Non-function `mockChain` type safety (`src/runtime/helpers.ts`)**: Removed `| any` from the non-function branch of `MockChainValue<Target>` so invalid override values on property and enum targets are rejected at compile time.
 - **Generator exit code (`generator/index.ts`)**: Set `process.exitCode = 1` when `generateGasMap()` fails.
 
