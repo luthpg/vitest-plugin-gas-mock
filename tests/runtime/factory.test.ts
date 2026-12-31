@@ -223,4 +223,40 @@ describe('factory integration', () => {
     expect(sheet.getName()).toBe('');
     expect(ssApp.getActiveSpreadsheet).toHaveBeenCalledTimes(1);
   });
+
+  test('should honor explicit property/method assignment and delete restoration', () => {
+    const ssApp = createMock('SpreadsheetApp', 'SpreadsheetApp') as any;
+    const customSpy = vi.fn();
+
+    ssApp.flush = customSpy;
+    expect(ssApp.flush).toBe(customSpy);
+    ssApp.flush();
+    expect(customSpy).toHaveBeenCalledTimes(1);
+
+    delete ssApp.flush;
+    expect(ssApp.flush).not.toBe(customSpy);
+    expect(typeof ssApp.flush).toBe('function');
+  });
+
+  test('should cache wrapped proxy for mockChain property overrides until re-registered or cleared', () => {
+    const rawOverride = {};
+    mockChain('Sheets.Spreadsheets.Values', rawOverride);
+
+    const sheets = createMock('Sheets', 'Sheets') as any;
+    const first = sheets.Spreadsheets.Values;
+    const second = sheets.Spreadsheets.Values;
+    expect(first).toBe(second);
+
+    sheets.Spreadsheets.Values.get('ss-1', 'A1');
+    expect(sheets.Spreadsheets.Values.get).toHaveBeenCalledTimes(1);
+
+    // Re-registering even the same object reference must create a fresh wrapper without leaking spy history
+    mockChain('Sheets.Spreadsheets.Values', rawOverride);
+    const reRegistered = sheets.Spreadsheets.Values;
+    expect(reRegistered).not.toBe(first);
+    expect(reRegistered.get).not.toHaveBeenCalled();
+
+    clearMocks();
+    expect(sheets.Spreadsheets.Values).not.toBe(reRegistered);
+  });
 });

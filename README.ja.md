@@ -155,7 +155,7 @@ describe('多層チェーンモック', () => {
 ### パッケージエクスポート
 
 - `@ciderjs/vitest-plugin-gas-mock`:
-  - `mockGas(): Plugin` — 同梱の GAS モックセットアップファイルを `test.setupFiles` の先頭へ重複なく配置する Vitest プラグイン（`name: 'vitest-plugin-gas-mock'`）。利用者自身の setup ファイル内でも GAS グローバルを利用できます。
+  - `mockGas(): Plugin` — 同梱の GAS モックセットアップファイルを `test.setupFiles` の先頭へ重複なく配置する Vitest プラグイン（`name: 'vitest-plugin-gas-mock'`）。利用者自身の setup ファイル内でも GAS グローバルを利用できます（`sequence.setupFiles` に `'parallel'` を指定しない場合）。
   - `mockChain(path, value): void` — 静的 `DeepPartial` 値・動的コールバック・Vitest `MockInstance`（`vi.fn()` / `vi.spyOn()`）を受け入れる型安全なオーバーライドヘルパー。
   - `clearMocks(): void` — テスト間で `mockChain` のオーバーライドをすべてリセットします。
   - `type GasRegistry` — `@types/google-apps-script` の全 64 グローバルサービス・Advanced Services・グローバル Enum を網羅する型レジストリ。

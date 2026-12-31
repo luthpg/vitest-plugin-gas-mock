@@ -29,7 +29,8 @@ type MockChainValue<Target> = 0 extends 1 & Target
  * キー: "ClassName.methodName" または "ClassName.methodName.chainedMethodName"
  * 値: 返すべき値
  */
-const overrideRegistry = new Map<string, any>();
+let overrideRevision = 0;
+const overrideRegistry = new Map<string, { value: any; version: number }>();
 
 /**
  * 特定のメソッドチェーンの戻り値を指定した値に設定する
@@ -40,7 +41,7 @@ export function mockChain<P extends string, Target = Get<GasRegistry, P>>(
   path: P,
   value: MockChainValue<NoInfer<Target>>,
 ) {
-  overrideRegistry.set(path, value);
+  overrideRegistry.set(path, { value, version: ++overrideRevision });
 }
 
 /**
@@ -49,11 +50,13 @@ export function mockChain<P extends string, Target = Get<GasRegistry, P>>(
 export function getOverride(path: string): {
   hasOverride: boolean;
   value: any;
+  version: number;
 } {
-  if (overrideRegistry.has(path)) {
-    return { hasOverride: true, value: overrideRegistry.get(path) };
+  const entry = overrideRegistry.get(path);
+  if (entry !== undefined) {
+    return { hasOverride: true, value: entry.value, version: entry.version };
   }
-  return { hasOverride: false, value: undefined };
+  return { hasOverride: false, value: undefined, version: 0 };
 }
 
 /**

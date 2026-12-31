@@ -198,7 +198,7 @@ The `mockChain` helper provides strict type inference:
 ### Package Exports
 
 - `@ciderjs/vitest-plugin-gas-mock`:
-  - `mockGas(): Plugin` — Vitest plugin (`name: 'vitest-plugin-gas-mock'`) that prepends the bundled GAS mock setup file to `test.setupFiles` without duplication, ensuring GAS globals are available inside user-defined setup files.
+  - `mockGas(): Plugin` — Vitest plugin (`name: 'vitest-plugin-gas-mock'`) that prepends the bundled GAS mock setup file to `test.setupFiles` without duplication, ensuring GAS globals are available inside user-defined setup files (unless `sequence.setupFiles` is `'parallel'`).
   - `mockChain(path, value): void` — Type-safe override helper accepting static `DeepPartial` values, dynamic callbacks, or Vitest `MockInstance` spies (`vi.fn()` / `vi.spyOn()`).
   - `clearMocks(): void` — Clears all registered `mockChain` overrides between tests.
   - `type GasRegistry` — Complete type registry of all 64 global GAS services, Advanced Services, and global enums from `@types/google-apps-script`.

@@ -429,6 +429,7 @@ export function createMock<T = any>(
   }
 
   const target = vi.fn();
+  const assignedProps = new Map<string, unknown>();
   const methodCache = new Map<
     string,
     {
@@ -438,6 +439,7 @@ export function createMock<T = any>(
   >();
   const propertyCache = new Map<string, unknown>();
   const nestedCache = new Map<string, unknown>();
+  const overrideCache = new Map<string, { version: number; value: unknown }>();
 
   const proxy = new Proxy(target, {
     get: (target, prop, receiver) => {
@@ -448,6 +450,11 @@ export function createMock<T = any>(
 
       const paramName = String(prop);
 
+      // 0. 明示的に代入された値があれば最優先で返す（Function.prototype 同名プロパティとは衝突させない）
+      if (assignedProps.has(paramName)) {
+        return assignedProps.get(paramName);
+      }
+
       // 1. プロパティ定義にあるか確認
       if (hasOwn(classDef.p, paramName) && classDef.p) {
         const propType = classDef.p[paramName].t;
@@ -455,8 +462,22 @@ export function createMock<T = any>(
 
         const override = getOverride(propPath);
         if (override.hasOverride) {
-          return wrapOverrideResult(override.value, { rt: propType }, propPath);
+          const cached = overrideCache.get(paramName);
+          if (cached && cached.version === override.version) {
+            return cached.value;
+          }
+          const wrapped = wrapOverrideResult(
+            override.value,
+            { rt: propType },
+            propPath,
+          );
+          overrideCache.set(paramName, {
+            version: override.version,
+            value: wrapped,
+          });
+          return wrapped;
         }
+        overrideCache.delete(paramName);
 
         if (!isPrimitiveOrLiteralType(propType)) {
           if (propertyCache.has(paramName)) {
@@ -536,12 +557,22 @@ export function createMock<T = any>(
         const nestedPath = nextPath(path, paramName);
         const override = getOverride(nestedPath);
         if (override.hasOverride) {
-          return wrapOverrideResult(
+          const cached = overrideCache.get(paramName);
+          if (cached && cached.version === override.version) {
+            return cached.value;
+          }
+          const wrapped = wrapOverrideResult(
             override.value,
             { rt: nestedClassName },
             nestedPath,
           );
+          overrideCache.set(paramName, {
+            version: override.version,
+            value: wrapped,
+          });
+          return wrapped;
         }
+        overrideCache.delete(paramName);
 
         if (nestedCache.has(paramName)) {
           return nestedCache.get(paramName);
@@ -553,6 +584,21 @@ export function createMock<T = any>(
 
       // 5. 定義にないプロパティ
       return Reflect.get(target, prop, receiver);
+    },
+
+    set: (target, prop, value, receiver) => {
+      if (typeof prop === 'string' && prop !== 'then' && prop !== 'toJSON') {
+        assignedProps.set(prop, value);
+        return true;
+      }
+      return Reflect.set(target, prop, value, receiver);
+    },
+
+    deleteProperty: (target, prop) => {
+      if (typeof prop === 'string' && assignedProps.has(prop)) {
+        return assignedProps.delete(prop);
+      }
+      return Reflect.deleteProperty(target, prop);
     },
 
     apply: () => undefined,

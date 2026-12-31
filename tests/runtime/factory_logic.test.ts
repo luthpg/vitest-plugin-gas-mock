@@ -319,6 +319,18 @@ describe('factory logic (mocked)', () => {
     mockChain('ParentService.SubProp' as any, { run: () => 'custom-run' });
     expect(parent.SubProp.run()).toBe('custom-run');
 
+    // Overridden nestedClassName must also return a stable wrapped proxy for spy tracking
+    const nestedOverride = {};
+    mockChain('ParentService.Nested' as any, nestedOverride);
+    const firstNested = parent.Nested;
+    expect(parent.Nested).toBe(firstNested);
+    parent.Nested.ping();
+    expect(parent.Nested.ping).toHaveBeenCalledTimes(1);
+
+    mockChain('ParentService.Nested' as any, nestedOverride);
+    expect(parent.Nested).not.toBe(firstNested);
+    expect(parent.Nested.ping).not.toHaveBeenCalled();
+
     clearMocks();
     expect(parent.Title).toBe('');
   });

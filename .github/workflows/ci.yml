@@ -91,6 +91,7 @@ jobs:
               console.log("dist/setup.mjs OK");
             });
           '
+          # Note: vitest is stubbed here to verify generated CJS loading and GAS global injection only (not Vitest CJS loading).
           node -e '
             const Module = require("node:module");
             const origLoad = Module._load;
@@ -108,7 +109,20 @@ jobs:
             if (typeof globalThis.SpreadsheetApp !== "function") {
               throw new Error("dist/setup.cjs did not populate SpreadsheetApp");
             }
-            console.log("dist/setup.cjs OK");
+            console.log("dist/setup.cjs stubbed load OK");
+          '
+          # Verify unstubbed require("./dist/setup.cjs") fails with the known Vitest CJS restriction error.
+          node -e '
+            try {
+              require("./dist/setup.cjs");
+            } catch (error) {
+              if (String(error?.message).includes("Vitest cannot be imported in a CommonJS module")) {
+                console.log("dist/setup.cjs failed with the expected Vitest CJS error");
+                process.exit(0);
+              }
+              throw error;
+            }
+            throw new Error("dist/setup.cjs loaded unexpectedly without the known Vitest CJS error");
           '
 
       - name: Verify npm tarball hygiene and required files

@@ -12,7 +12,7 @@
 ### `mockGas(): Plugin`
 
 - Vitest プラグイン（内部 `name: 'vitest-plugin-gas-mock'`、`v0.5.0` で旧仮称 `'vite-plugin-gasmock'` から改称）を返す。`config` フックで `config.test.setupFiles` の先頭に同梱の `setup` ファイルパスを重複なく配置する（`void` を返し Vite の `mergeConfig` 配列連結による重複を防止する）。
-- 既存の `setupFiles`（文字列または配列）の元配列を破壊せず、利用者の setup ファイル実行前に GAS グローバルが注入された状態にする。
+- 既存の `setupFiles`（文字列または配列）の元配列を破壊せず、利用者の setup ファイル実行前に GAS グローバルが注入された状態にする（`sequence.setupFiles` に `'parallel'` を指定しない場合）。
 
 ### `mockChain<P extends string, Target = Get<GasRegistry, P>>(path: P, value: MockChainValue<NoInfer<Target>>): void`
 
