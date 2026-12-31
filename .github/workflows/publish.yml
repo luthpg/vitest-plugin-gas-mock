@@ -9,7 +9,7 @@ on:
       dry_run:
         description: "Run npm publish with --dry-run without actually publishing"
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -57,6 +57,21 @@ jobs:
             }
           '
 
+      - name: Guard workflow_dispatch against accidental live publish
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$DRY_RUN" != "true" ]; then
+            PKG_VERSION=$(node -p "require('./package.json').version")
+            if [ "$REF_TYPE" != "tag" ] || [ "$REF_NAME" != "v$PKG_VERSION" ]; then
+              echo "Error: Live publish via workflow_dispatch is only permitted from tag v$PKG_VERSION (got ref_type=$REF_TYPE, ref_name=$REF_NAME)" >&2
+              exit 1
+            fi
+          fi
+
       - name: Verify tag matches package.json version
         if: github.event_name == 'push'
         env:
@@ -73,6 +88,53 @@ jobs:
 
       - name: Run CI checks
         run: pnpm run ci && pnpm run check:knowledge
+
+      - name: Verify npm tarball required files and hygiene
+        run: |
+          PACK_JSON="$(npm pack --dry-run --json --ignore-scripts)"
+          node -e '
+            const data = JSON.parse(process.argv[1]);
+            const files = data[0].files.map((f) => f.path);
+            const fileSet = new Set(files);
+            const forbidden = files.filter((p) =>
+              p === "AGENTS.md" ||
+              p.startsWith(".ai/") ||
+              p.startsWith(".agents/") ||
+              p.startsWith(".agent/") ||
+              p.startsWith(".docs/") ||
+              p.startsWith(".local/") ||
+              p.startsWith("scripts/") ||
+              p.startsWith("tests/") ||
+              p.startsWith("src/") ||
+              p.startsWith("generator/")
+            );
+            if (forbidden.length > 0) {
+              console.error("Forbidden files found in npm tarball:", forbidden);
+              process.exit(1);
+            }
+            const required = [
+              "package.json",
+              "README.md",
+              "LICENSE",
+              "dist/index.mjs",
+              "dist/index.cjs",
+              "dist/index.d.mts",
+              "dist/index.d.cts",
+              "dist/index.d.ts",
+              "dist/setup.mjs",
+              "dist/setup.cjs",
+              "dist/setup.d.mts",
+              "dist/setup.d.cts",
+              "dist/setup.d.ts",
+              "dist/runtime/map.json"
+            ];
+            const missing = required.filter((p) => !fileSet.has(p));
+            if (missing.length > 0) {
+              console.error("Required files missing from npm tarball:", missing);
+              process.exit(1);
+            }
+            console.log("Publish tarball verified (" + files.length + " files).");
+          ' "$PACK_JSON"
 
       - name: Publish to npm
         env:

@@ -7,11 +7,11 @@
 - **理由**: 複数コミット push 時の未検査や、参照解決失敗時の偽陽性（変更なし扱い）を防ぐため。
 - **参照**: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`scripts/knowledge/check-doc-sync.mjs`](../../scripts/knowledge/check-doc-sync.mjs)
 
-### Vitest 5 と Node.js バージョンの不整合・タグ version 不一致
+### Vitest 5 と Node.js バージョンの不整合・タグ version 不一致・`workflow_dispatch` 誤公開
 
-- **NG**: Vitest 5.x（`engines.node: ^22.12.0 || ^24.0.0 || >=26.0.0`）を Node 20.x で実行する、またはタグ名と `package.json` の `version` を照合せず公開する。
-- **OK**: CI は Node 22.x / 24.x / 26.x、公開ワークフローは Node 24.x で実行し、公開前に `GITHUB_REF_NAME`（先頭 `v` 除去）と `package.json` `version` の一致を検証する。
-- **理由**: サポート外 Node での実行時エラーや、意図しないバージョンの npm 誤公開を防ぐため。
+- **NG**: Vitest 5.x（`engines.node: ^22.12.0 || ^24.0.0 || >=26.0.0`）を Node 20.x で実行する、タグ名と `package.json` の `version` を照合せず公開する、または `workflow_dispatch` で `dry_run: false` をデフォルトにして任意ブランチから本番公開可能にする。
+- **OK**: CI は Node 22.x / 24.x / 26.x（＋Vitest 4 互換ジョブ）、公開ワークフローは Node 24.x で実行し、`workflow_dispatch` はデフォルト `dry_run: true` かつ非 dry-run 時は `v<version>` タグ ref 一致を強制する。さらに CI で `dist/setup.{mjs,cjs}` の Node 直接ロード、tarball 必須ファイル・クリーン性検証、pack 後型解決スモークテストを通過させる。
+- **理由**: サポート外 Node での実行時エラー、`with { type: 'json' }` 欠落や `@types/google-apps-script` 型解決不備の見逃し、意図しないバージョンの npm 誤公開を防ぐため。
 - **参照**: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`.github/workflows/publish.yml`](../../.github/workflows/publish.yml)
 
 ### リリースワークフローの権限過剰・Provenance 欠落・アクション未ピン留め

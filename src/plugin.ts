@@ -10,15 +10,18 @@ export function mockGas(): Plugin {
   return {
     name: 'vitest-plugin-gas-mock',
     config: (config) => {
-      const setupFiles = config.test?.setupFiles || [];
-      const newSetupFiles = Array.isArray(setupFiles)
-        ? [...setupFiles, setupFilePath]
-        : [setupFiles, setupFilePath];
+      const existingSetupFiles = config.test?.setupFiles
+        ? Array.isArray(config.test.setupFiles)
+          ? config.test.setupFiles
+          : [config.test.setupFiles]
+        : [];
+      const filteredSetupFiles = existingSetupFiles.filter(
+        (file) => file !== setupFilePath,
+      );
 
-      return {
-        test: {
-          setupFiles: newSetupFiles,
-        },
+      config.test = {
+        ...config.test,
+        setupFiles: [setupFilePath, ...filteredSetupFiles],
       };
     },
   };

@@ -65,13 +65,74 @@ jobs:
           fi
           pnpm run check:doc-sync -- --base "$BASE_REF" --ci
 
-      - name: Verify npm tarball hygiene
+      - name: Smoke test built dist entrypoints directly in Node.js
+        if: matrix.node-version == 24
+        run: |
+          node -e '
+            import("./dist/index.mjs").then((m) => {
+              if (typeof m.mockGas !== "function" || typeof m.mockChain !== "function" || typeof m.clearMocks !== "function") {
+                throw new Error("dist/index.mjs missing expected exports");
+              }
+              console.log("dist/index.mjs OK");
+            });
+          '
+          node -e '
+            const m = require("./dist/index.cjs");
+            if (typeof m.mockGas !== "function" || typeof m.mockChain !== "function" || typeof m.clearMocks !== "function") {
+              throw new Error("dist/index.cjs missing expected exports");
+            }
+            console.log("dist/index.cjs OK");
+          '
+          node -e '
+            import("./dist/setup.mjs").then(() => {
+              if (typeof globalThis.SpreadsheetApp !== "function") {
+                throw new Error("dist/setup.mjs did not populate SpreadsheetApp");
+              }
+              console.log("dist/setup.mjs OK");
+            });
+          '
+          # Note: vitest is stubbed here to verify generated CJS loading and GAS global injection only (not Vitest CJS loading).
+          node -e '
+            const Module = require("node:module");
+            const origLoad = Module._load;
+            Module._load = function (request, parent, isMain) {
+              if (request === "vitest") {
+                return { vi: { fn: (impl) => Object.assign(impl || (() => undefined), { mockName() {} }) } };
+              }
+              return origLoad.apply(this, arguments);
+            };
+            try {
+              require("./dist/setup.cjs");
+            } finally {
+              Module._load = origLoad;
+            }
+            if (typeof globalThis.SpreadsheetApp !== "function") {
+              throw new Error("dist/setup.cjs did not populate SpreadsheetApp");
+            }
+            console.log("dist/setup.cjs stubbed load OK");
+          '
+          # Verify unstubbed require("./dist/setup.cjs") fails with the known Vitest CJS restriction error.
+          node -e '
+            try {
+              require("./dist/setup.cjs");
+            } catch (error) {
+              if (String(error?.message).includes("Vitest cannot be imported in a CommonJS module")) {
+                console.log("dist/setup.cjs failed with the expected Vitest CJS error");
+                process.exit(0);
+              }
+              throw error;
+            }
+            throw new Error("dist/setup.cjs loaded unexpectedly without the known Vitest CJS error");
+          '
+
+      - name: Verify npm tarball hygiene and required files
         if: matrix.node-version == 24
         run: |
           PACK_JSON="$(npm pack --dry-run --json --ignore-scripts)"
           node -e '
             const data = JSON.parse(process.argv[1]);
             const files = data[0].files.map((f) => f.path);
+            const fileSet = new Set(files);
             const forbidden = files.filter((p) =>
               p === "AGENTS.md" ||
               p.startsWith(".ai/") ||
@@ -81,11 +142,104 @@ jobs:
               p.startsWith(".local/") ||
               p.startsWith("scripts/") ||
               p.startsWith("tests/") ||
-              p.startsWith("src/")
+              p.startsWith("src/") ||
+              p.startsWith("generator/")
             );
             if (forbidden.length > 0) {
               console.error("Forbidden files found in npm tarball:", forbidden);
               process.exit(1);
             }
-            console.log("Tarball clean (" + files.length + " files).");
+            const required = [
+              "package.json",
+              "README.md",
+              "LICENSE",
+              "dist/index.mjs",
+              "dist/index.cjs",
+              "dist/index.d.mts",
+              "dist/index.d.cts",
+              "dist/index.d.ts",
+              "dist/setup.mjs",
+              "dist/setup.cjs",
+              "dist/setup.d.mts",
+              "dist/setup.d.cts",
+              "dist/setup.d.ts",
+              "dist/runtime/map.json"
+            ];
+            const missing = required.filter((p) => !fileSet.has(p));
+            if (missing.length > 0) {
+              console.error("Required files missing from npm tarball:", missing);
+              process.exit(1);
+            }
+            console.log("Tarball clean and complete (" + files.length + " files).");
           ' "$PACK_JSON"
+
+      - name: Smoke test packed tarball type resolution
+        if: matrix.node-version == 24
+        run: |
+          TARBALL="$(npm pack --ignore-scripts | tail -n 1)"
+          TARBALL_ABS="$(pwd)/$TARBALL"
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR" "$TARBALL_ABS"' EXIT
+          cd "$TMP_DIR"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "$TARBALL_ABS" @types/google-apps-script @types/node vitest typescript
+          cat <<'EOF' > tsconfig.json
+          {
+            "compilerOptions": {
+              "strict": true,
+              "noEmit": true,
+              "module": "esnext",
+              "moduleResolution": "bundler",
+              "target": "es2022",
+              "lib": ["ES2022"],
+              "types": ["google-apps-script", "node"]
+            },
+            "include": ["smoke.ts"]
+          }
+          EOF
+          cat <<'EOF' > smoke.ts
+          import {
+            clearMocks,
+            mockChain,
+            mockGas,
+            type DeepPartial,
+            type GasRegistry,
+          } from '@ciderjs/vitest-plugin-gas-mock';
+          import '@ciderjs/vitest-plugin-gas-mock/setup';
+
+          const plugin = mockGas();
+          mockChain('SpreadsheetApp.getActiveSpreadsheet.getName', () => 'ok');
+          clearMocks();
+          type _App = GasRegistry['SpreadsheetApp'];
+          type _Partial = DeepPartial<{ name: string }>;
+          void plugin;
+          EOF
+          npx tsc --noEmit
+
+  vitest4-compat:
+    name: Vitest 4 Compatibility (Node.js 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6.1.1
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies with Vitest 4
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm add -D --no-frozen-lockfile vitest@^4 @vitest/coverage-v8@^4
+
+      - name: Run tests under Vitest 4
+        run: pnpm run test

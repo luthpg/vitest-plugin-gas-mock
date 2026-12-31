@@ -842,4 +842,16 @@ describe('Public entrypoint type exports', () => {
       PublicDeepPartial<{ id: string; nested: { count: number } }>
     >().toEqualTypeOf<DeepPartial<{ id: string; nested: { count: number } }>>();
   });
+
+  it('rejects invalid types for non-function mockChain targets', () => {
+    mockChain('Sheets.Spreadsheets.Values', {
+      get: () => ({ range: 'Sheet1!A1', values: [['ok']] }),
+    });
+
+    // @ts-expect-error non-function property target must reject incompatible primitive
+    mockChain('Sheets.Spreadsheets.Values', 123);
+
+    // @ts-expect-error non-function enum member target must reject incompatible type
+    mockChain('SpreadsheetApp.BorderStyle.SOLID', 'not-a-border-style');
+  });
 });

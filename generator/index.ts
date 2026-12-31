@@ -1,3 +1,6 @@
 import { generateGasMap } from './analyzer';
 
-generateGasMap().catch((err) => console.error(err));
+generateGasMap().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});
