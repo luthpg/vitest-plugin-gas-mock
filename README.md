@@ -1,5 +1,7 @@
 # @ciderjs/vitest-plugin-gas-mock
 
+[English](README.md) | [日本語](README.ja.md)
+
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![npm version](https://img.shields.io/npm/v/@ciderjs/vitest-plugin-gas-mock.svg)](https://www.npmjs.com/package/@ciderjs/vitest-plugin-gas-mock)
 [![NPM Downloads](https://img.shields.io/npm/dw/@ciderjs/vitest-plugin-gas-mock)](https://www.npmjs.com/package/@ciderjs/vitest-plugin-gas-mock)
@@ -18,10 +20,10 @@ Vitest plugin to mock Google Apps Script (GAS) environment.
 ## Installation
 
 ```bash
-pnpm add -D @ciderjs/vitest-plugin-gas-mock
+pnpm add -D @ciderjs/vitest-plugin-gas-mock @types/google-apps-script
 ```
 
-> **Requirements**: Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`, Vitest `^4 || ^5`, TypeScript `>= 5.4` (`mockChain` uses the built-in `NoInfer` utility type).
+> **Requirements**: Node.js `^22.12.0 || >=24.0.0`, Vitest `^4 || ^5`, `@types/google-apps-script` `^2.0.0` (peer dependency required for public `GasRegistry` / `mockChain` types), TypeScript `>= 5.4` (`mockChain` uses the built-in `NoInfer` utility type).
 
 ## Setup
 
@@ -141,6 +143,7 @@ describe('Multi-layer chain mocking', () => {
 
 - **Auto-Proxy Fallback**: When a `mockChain` override returns a plain `DeepPartial` object (or array of partial objects) for a GAS class with methods, any unmocked GAS methods or nested enums automatically fall back to `createMock` spies recursively. Because each returned plain object is wrapped in a transparent `Proxy`, strict reference equality (`===` / `!==`, `Set.delete`, `Array.prototype.filter((x) => x !== target)`, or `expect(result).toBe(rawObj)`) against the original raw object does not hold — compare GAS objects by their ID methods (e.g., `getUniqueId()`, `getId()`, `getSheetId()`), matching real Apps Script semantics, or return a class instance (non-plain objects are not wrapped). Nested `vi.fn()` methods that return chainable GAS classes are wrapped in a lightweight `apply` Proxy so their return values also receive recursive fallback: call history, `mockReturnValue`, and repeated property-access stability (`sheet.getRange === sheet.getRange`) are preserved, though strict reference equality against the original function (`expect(sheet.getRange).toBe(spy)`) differs (assert against `spy` or `sheet.getRange` directly). Note that non-configurable, non-writable data properties (for example, methods on `Object.freeze()` objects) return the original function directly to uphold JavaScript Proxy invariants, so recursive fallback and nested `mockChain` overrides do not apply to their return values.
 - **Pure Schema / DTO Safety**: Pure data objects without methods (such as Advanced Service responses like `Drive.Files.list`) are returned as plain objects as-is so omitted optional fields remain `undefined`.
+- **`object` / `any` Return Types Limitation**: Methods whose return type in `@types/google-apps-script` is `object` or `any` (for example, `Properties.getProperties()` or `Range.getValue()`) return a plain empty object `{}` by default rather than a chainable Proxy. Automatic method chaining does not apply to these return values; use `mockChain` to provide explicit mock data or behavior when needed.
 
 #### Stateful Mocking with Closures
 
@@ -195,7 +198,7 @@ The `mockChain` helper provides strict type inference:
 ### Package Exports
 
 - `@ciderjs/vitest-plugin-gas-mock`:
-  - `mockGas(): Plugin` — Vitest plugin (`name: 'vitest-plugin-gas-mock'`) that registers the global GAS mock setup file.
+  - `mockGas(): Plugin` — Vitest plugin (`name: 'vitest-plugin-gas-mock'`) that prepends the bundled GAS mock setup file to `test.setupFiles` without duplication, ensuring GAS globals are available inside user-defined setup files.
   - `mockChain(path, value): void` — Type-safe override helper accepting static `DeepPartial` values, dynamic callbacks, or Vitest `MockInstance` spies (`vi.fn()` / `vi.spyOn()`).
   - `clearMocks(): void` — Clears all registered `mockChain` overrides between tests.
   - `type GasRegistry` — Complete type registry of all 64 global GAS services, Advanced Services, and global enums from `@types/google-apps-script`.
@@ -207,7 +210,7 @@ The `mockChain` helper provides strict type inference:
 
 Starting with `v1.0.0`, this package follows Semantic Versioning (`1.x` stable contract):
 
-- Breaking changes to package `exports` (`.` and `./setup`), exported functions/types, plugin name, or supported runtime/peer ranges (`Node.js ^22.12.0 || ^24.0.0 || >=26.0.0`, `Vitest ^4 || ^5`, `TypeScript >= 5.4`) require a **major** version bump.
+- Breaking changes to package `exports` (`.` and `./setup`), exported functions/types, plugin name, or supported runtime/peer ranges (`Node.js ^22.12.0 || >=24.0.0`, `Vitest ^4 || ^5`, `@types/google-apps-script ^2.0.0`, `TypeScript >= 5.4`) require a **major** version bump.
 - Backward-compatible features and new upstream GAS services are released in **minor** versions; bug fixes and internal improvements are released in **patch** versions.
 - Removal of retired upstream services dropped by `@types/google-apps-script` may occur in minor/patch updates as needed to preserve upstream typecheck compatibility.
 

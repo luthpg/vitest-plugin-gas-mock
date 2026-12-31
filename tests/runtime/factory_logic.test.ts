@@ -228,4 +228,98 @@ describe('factory logic (mocked)', () => {
     expect(driveV3File.createdTime).toBe('');
     expect(driveV3File.alternateLink).toBeUndefined();
   });
+
+  it('should mock GAS methods that collide with Function.prototype properties', async () => {
+    vi.doMock('../../src/runtime/loader', () => ({
+      __esModule: true,
+      classMap: {
+        CollidingService: {
+          k: 'c',
+          m: {
+            apply: { rt: 'string' },
+            call: { rt: 'string' },
+            bind: { rt: 'string' },
+            name: { rt: 'string' },
+            length: { rt: 'number' },
+            toString: { rt: 'string' },
+          },
+        },
+      },
+    }));
+
+    const { createMock } = await import('../../src/runtime/factory');
+    const { clearMocks, mockChain } = await import('../../src/runtime/helpers');
+    clearMocks();
+
+    const svc = createMock('CollidingService', 'CollidingService') as any;
+
+    expect(svc.apply('arg')).toBe('');
+    expect(svc.apply).toHaveBeenCalledWith('arg');
+
+    expect(svc.call('x')).toBe('');
+    expect(svc.call).toHaveBeenCalledWith('x');
+
+    expect(svc.bind('y')).toBe('');
+    expect(svc.bind).toHaveBeenCalledWith('y');
+
+    expect(svc.name()).toBe('');
+    expect(svc.name).toHaveBeenCalledTimes(1);
+
+    expect(svc.length()).toBe(0);
+    expect(svc.length).toHaveBeenCalledTimes(1);
+
+    mockChain('CollidingService.toString' as any, 'custom-string');
+    expect(svc.toString()).toBe('custom-string');
+    expect(svc.toString).toHaveBeenCalledTimes(1);
+    clearMocks();
+  });
+
+  it('should cache nestedClassName proxies and support property-level mockChain overrides', async () => {
+    vi.doMock('../../src/runtime/loader', () => ({
+      __esModule: true,
+      classMap: {
+        ParentService: {
+          k: 'c',
+          p: {
+            SubProp: { t: 'SubClass' },
+            Title: { t: 'string' },
+          },
+        },
+        SubClass: {
+          k: 'c',
+          m: { run: { rt: 'string' } },
+        },
+        'ParentService.Nested': {
+          k: 'c',
+          m: { ping: { rt: 'string' } },
+        },
+      },
+    }));
+
+    const { createMock } = await import('../../src/runtime/factory');
+    const { clearMocks, mockChain } = await import('../../src/runtime/helpers');
+    clearMocks();
+
+    const parent = createMock('ParentService', 'ParentService') as any;
+
+    // Nested class proxy must be cached for spy tracking
+    expect(parent.Nested).toBe(parent.Nested);
+    parent.Nested.ping();
+    expect(parent.Nested.ping).toHaveBeenCalledTimes(1);
+
+    // Property proxy must be cached for spy tracking
+    expect(parent.SubProp).toBe(parent.SubProp);
+    parent.SubProp.run();
+    expect(parent.SubProp.run).toHaveBeenCalledTimes(1);
+
+    // Property-level mockChain override on primitive and class properties
+    mockChain('ParentService.Title' as any, 'Overridden Title');
+    expect(parent.Title).toBe('Overridden Title');
+
+    mockChain('ParentService.SubProp' as any, { run: () => 'custom-run' });
+    expect(parent.SubProp.run()).toBe('custom-run');
+
+    clearMocks();
+    expect(parent.Title).toBe('');
+  });
 });

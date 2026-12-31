@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { createMock } from '../../src/runtime/factory';
 import { clearMocks, mockChain } from '../../src/runtime/helpers';
 
@@ -178,5 +178,49 @@ describe('factory integration', () => {
 
     const tasksList = createMock('Tasks', 'Tasks').Tasks.list('tasklist-1');
     expect(tasksList.kind).toBe('');
+  });
+
+  test('should cache property proxies (e.g., Sheets.Spreadsheets.Values) for spy assertions', () => {
+    const sheets = createMock('Sheets', 'Sheets') as any;
+    expect(sheets.Spreadsheets).toBe(sheets.Spreadsheets);
+    expect(sheets.Spreadsheets.Values).toBe(sheets.Spreadsheets.Values);
+
+    sheets.Spreadsheets.Values.get('ss-1', 'Sheet1!A1:B2');
+    expect(sheets.Spreadsheets.Values.get).toHaveBeenCalledTimes(1);
+    expect(sheets.Spreadsheets.Values.get).toHaveBeenCalledWith(
+      'ss-1',
+      'Sheet1!A1:B2',
+    );
+  });
+
+  test('should preserve mockChain overrides on property definitions (classDef.p)', () => {
+    mockChain('Sheets.Spreadsheets.Values', {
+      get: () => ({ range: 'Sheet1!A1', values: [['hello']] }),
+    });
+
+    const sheets = createMock('Sheets', 'Sheets') as any;
+    expect(sheets.Spreadsheets.Values.get('ss-1', 'Sheet1!A1')).toEqual({
+      range: 'Sheet1!A1',
+      values: [['hello']],
+    });
+    // Unmocked methods still fall back via Auto-Proxy Fallback
+    expect(typeof sheets.Spreadsheets.Values.update).toBe('function');
+
+    clearMocks();
+    // After clearMocks, default cached proxy is restored
+    expect(sheets.Spreadsheets.Values.get('ss-1', 'Sheet1!A1')).toBeDefined();
+  });
+
+  test('should survive vi.resetAllMocks() without breaking method chains', () => {
+    const ssApp = createMock('SpreadsheetApp', 'SpreadsheetApp') as any;
+    expect(ssApp.getActiveSpreadsheet().getName()).toBe('');
+    expect(ssApp.getActiveSpreadsheet).toHaveBeenCalledTimes(1);
+
+    vi.resetAllMocks();
+
+    const sheet = ssApp.getActiveSpreadsheet().getSheetByName('AfterReset');
+    expect(sheet).toBeDefined();
+    expect(sheet.getName()).toBe('');
+    expect(ssApp.getActiveSpreadsheet).toHaveBeenCalledTimes(1);
   });
 });

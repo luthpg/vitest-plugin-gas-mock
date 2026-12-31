@@ -25,7 +25,7 @@ src/
 ## 依存関係方針
 
 - **ランタイム依存 (`dependencies`)**: ゼロ（Node.js 標準モジュール `node:path`, `node:url` と `peerDependencies` の `vitest` のみ）。
-- **Peer 依存 (`peerDependencies`)**: `vitest: "^4 || ^5"`。
+- **Peer 依存 (`peerDependencies`)**: `vitest: "^4 || ^5"`, `@types/google-apps-script: "^2.0.0"`。
 - **型インポート徹底**: `src/runtime/helpers.ts` の `MockInstance` や `src/plugin.ts` の `Plugin` は必ず `import type` を使い、`dist/index.{mjs,cjs}` に `vitest` ランタイム依存を混入させない。
 
 ## ビルド・生成パイプライン

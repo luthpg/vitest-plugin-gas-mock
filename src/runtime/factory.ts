@@ -400,6 +400,7 @@ export function createMock<T = any>(
 
   // 定義が存在しない場合は汎用的なモックを返す
   if (!classDef) {
+    const fallbackCache = new Map<string, unknown>();
     return new Proxy(vi.fn(), {
       get: (target, prop, receiver) => {
         if (typeof prop === 'string') {
@@ -407,9 +408,14 @@ export function createMock<T = any>(
           if (prop === 'then' || prop === 'toJSON') {
             return Reflect.get(target, prop, receiver);
           }
+          if (fallbackCache.has(prop)) {
+            return fallbackCache.get(prop);
+          }
           // すでにclassNameに含まれているか、pathに基づいて探索を試みるための
           // fallbackとして単純にprop名でcreateMockを呼び出す
-          return createMock(prop, `${path}.${prop}`);
+          const nestedMock = createMock(prop, `${path}.${prop}`);
+          fallbackCache.set(prop, nestedMock);
+          return nestedMock;
         }
         return Reflect.get(target, prop, receiver);
       },
@@ -423,6 +429,16 @@ export function createMock<T = any>(
   }
 
   const target = vi.fn();
+  const methodCache = new Map<
+    string,
+    {
+      fn: ReturnType<typeof vi.fn>;
+      defaultImpl: (...args: unknown[]) => unknown;
+    }
+  >();
+  const propertyCache = new Map<string, unknown>();
+  const nestedCache = new Map<string, unknown>();
+
   const proxy = new Proxy(target, {
     get: (target, prop, receiver) => {
       // シンボルや特殊なプロパティへのアクセスは無視
@@ -435,7 +451,23 @@ export function createMock<T = any>(
       // 1. プロパティ定義にあるか確認
       if (hasOwn(classDef.p, paramName) && classDef.p) {
         const propType = classDef.p[paramName].t;
-        return resolveReturnValue(propType, `${path}.${paramName}`);
+        const propPath = nextPath(path, paramName);
+
+        const override = getOverride(propPath);
+        if (override.hasOverride) {
+          return wrapOverrideResult(override.value, { rt: propType }, propPath);
+        }
+
+        if (!isPrimitiveOrLiteralType(propType)) {
+          if (propertyCache.has(paramName)) {
+            return propertyCache.get(paramName);
+          }
+          const resolved = resolveReturnValue(propType, propPath);
+          propertyCache.set(paramName, resolved);
+          return resolved;
+        }
+
+        return resolveReturnValue(propType, propPath);
       }
 
       // 2. Enumメンバーか確認 (analyzerでmembersが抽出されている場合)
@@ -447,24 +479,27 @@ export function createMock<T = any>(
       if (hasOwn(classDef.m, paramName) && classDef.m) {
         const methodDef = classDef.m[paramName];
 
-        // すでに値がセットされていればそれを返す
-        if (Reflect.has(target, prop)) {
-          return Reflect.get(target, prop, receiver);
+        // 専用 Map キャッシュから取得（Function.prototype 同名メソッド衝突を回避）
+        const cached = methodCache.get(paramName);
+        if (cached) {
+          // vi.resetAllMocks() / mockReset: true で実装がクリアされた場合はデフォルト実装を復元
+          if (cached.fn.getMockImplementation() === undefined) {
+            cached.fn.mockImplementation(cached.defaultImpl);
+          }
+          return cached.fn;
         }
 
-        const mockFn = vi.fn((..._args: unknown[]) => {
-          // 現在のパスを計算
-          const nextPath = `${path}.${paramName}`;
-
+        const methodPath = nextPath(path, paramName);
+        const defaultImpl = (..._args: unknown[]) => {
           // オーバーライドを確認
-          const override = getOverride(nextPath);
+          const override = getOverride(methodPath);
           if (override.hasOverride) {
             const overrideValue = override.value;
             const rawResult =
               typeof overrideValue === 'function'
                 ? overrideValue(..._args)
                 : overrideValue;
-            return wrapOverrideResult(rawResult, methodDef, nextPath);
+            return wrapOverrideResult(rawResult, methodDef, methodPath);
           }
 
           // メソッド実行時の戻り値
@@ -473,7 +508,7 @@ export function createMock<T = any>(
               return undefined;
             }
             const dims = methodDef.d || (methodDef.ii === 1 ? 1 : 0);
-            const baseValue = resolveReturnValue(methodDef.rt, nextPath);
+            const baseValue = resolveReturnValue(methodDef.rt, methodPath);
 
             let result = baseValue;
             for (let i = 0; i < dims; i++) {
@@ -483,12 +518,14 @@ export function createMock<T = any>(
           }
 
           return undefined; // void or no return type
-        });
+        };
+
+        const mockFn = vi.fn(defaultImpl);
 
         // モック名を設定（デバッグ用）
-        mockFn.mockName(nextPath(path, paramName));
+        mockFn.mockName(methodPath);
 
-        (target as any)[paramName] = mockFn;
+        methodCache.set(paramName, { fn: mockFn, defaultImpl });
         return mockFn;
       }
 
@@ -496,7 +533,22 @@ export function createMock<T = any>(
       // classNameを "Parent.Child" 形式で探してみる
       const nestedClassName = `${actualClassName}.${paramName}`;
       if (hasOwn(classMap, nestedClassName)) {
-        return createMock(nestedClassName, `${path}.${paramName}`);
+        const nestedPath = nextPath(path, paramName);
+        const override = getOverride(nestedPath);
+        if (override.hasOverride) {
+          return wrapOverrideResult(
+            override.value,
+            { rt: nestedClassName },
+            nestedPath,
+          );
+        }
+
+        if (nestedCache.has(paramName)) {
+          return nestedCache.get(paramName);
+        }
+        const nestedMock = createMock(nestedClassName, nestedPath);
+        nestedCache.set(paramName, nestedMock);
+        return nestedMock;
       }
 
       // 5. 定義にないプロパティ

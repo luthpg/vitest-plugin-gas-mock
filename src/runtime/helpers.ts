@@ -22,8 +22,7 @@ type MockChainValue<Target> = 0 extends 1 & Target
         | DeepPartial<OverloadReturnType<Target>>
         // biome-ignore lint/suspicious/noExplicitAny: accept any Vitest Mock/MockInstance including ReturnType<typeof vi.fn>
         | MockInstance<any>
-    : // biome-ignore lint/suspicious/noExplicitAny: allow arbitrary fallback for non-function targets
-      DeepPartial<Target> | any;
+    : DeepPartial<Target>;
 
 /**
  * モックの戻り値をオーバーライドするためのレジストリ

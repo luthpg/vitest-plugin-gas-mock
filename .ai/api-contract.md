@@ -2,17 +2,17 @@
 
 ## エントリポイント一覧（[`package.json`](../package.json) `exports`）
 
-| エントリ  | ESM                | CJS                | 型定義              | 役割                                 |
-| --------- | ------------------ | ------------------ | ------------------- | ------------------------------------ |
-| `.`       | `./dist/index.mjs` | `./dist/index.cjs` | `./dist/index.d.ts` | プラグイン本体・モック操作ヘルパー   |
-| `./setup` | `./dist/setup.mjs` | `./dist/setup.cjs` | `./dist/setup.d.ts` | `globalThis` への GAS モック自動展開 |
+| エントリ  | ESM                | CJS                | 型定義（ESM / CJS / 互換）                                        | 役割                                 |
+| --------- | ------------------ | ------------------ | ----------------------------------------------------------------- | ------------------------------------ |
+| `.`       | `./dist/index.mjs` | `./dist/index.cjs` | `./dist/index.d.mts`, `./dist/index.d.cts`（`./dist/index.d.ts`） | プラグイン本体・モック操作ヘルパー   |
+| `./setup` | `./dist/setup.mjs` | `./dist/setup.cjs` | `./dist/setup.d.mts`, `./dist/setup.d.cts`（`./dist/setup.d.ts`） | `globalThis` への GAS モック自動展開 |
 
 ## 公開関数（[`src/index.ts`](../src/index.ts)）
 
 ### `mockGas(): Plugin`
 
-- Vitest プラグイン（内部 `name: 'vitest-plugin-gas-mock'`、`v0.5.0` で旧仮称 `'vite-plugin-gasmock'` から改称）を返す。`config` フックで `test.setupFiles` に同梱の `setup` ファイルパスを自動追加する。
-- 既存の `setupFiles`（文字列または配列）を破壊せず末尾に追加する。
+- Vitest プラグイン（内部 `name: 'vitest-plugin-gas-mock'`、`v0.5.0` で旧仮称 `'vite-plugin-gasmock'` から改称）を返す。`config` フックで `config.test.setupFiles` の先頭に同梱の `setup` ファイルパスを重複なく配置する（`void` を返し Vite の `mergeConfig` 配列連結による重複を防止する）。
+- 既存の `setupFiles`（文字列または配列）の元配列を破壊せず、利用者の setup ファイル実行前に GAS グローバルが注入された状態にする。
 
 ### `mockChain<P extends string, Target = Get<GasRegistry, P>>(path: P, value: MockChainValue<NoInfer<Target>>): void`
 
@@ -22,6 +22,7 @@
   1. 動的コールバック: `DeepPartialFunction<Target>`（単一シグネチャは厳密な反変 `(...args: Args) => DeepPartial<R>`、複数オーバーロードは最大 10 シグネチャを位置別マージした双変シグネチャ）
   2. 静的戻り値: `DeepPartial<OverloadReturnType<Target>>`（全オーバーロードの戻り値型ユニオン）
   3. Vitest モック関数: `MockInstance<any>`（`vi.fn()`, `ReturnType<typeof vi.fn>`, `vi.spyOn()` 等）
+- `Target` が非関数型の場合、`value` は厳格に `DeepPartial<Target>` のみを受け入れる（`| any` へのフォールバックを禁止）。
 - `Target` が `GasRegistry` に存在しない場合でも第 2 型引数で明示指定可能。パス不正で `Target = never` となる場合は型エラーとする。
 - **Auto-Proxy Fallback**: メソッドを持つ GAS クラスを返すオーバーライドがプレーンオブジェクト（`DeepPartial`）またはその配列を返した場合、ユーザー定義メンバーを優先しつつ未指定の GAS メンバーを `createMock` Proxy へ再帰的にフォールバックする（下位 `mockChain` オーバーライドも維持）。返却されたプレーンオブジェクトは透過 Proxy でラップされるため、元の生オブジェクトとの厳密な参照同一性（`===` / `!==`、`Set.delete`、`filter(t => t !== target)` 等）は一致しない（実 GAS 同様に `getUniqueId()` / `getId()` / `getSheetId()` 等の ID 比較、または `isPlainObject` 対象外のクラスインスタンス利用を推奨）。ネスト内のチェーン可能な `vi.fn()` メソッドは再帰ラップのため `apply` Proxy で包まれるため、スパイ状態・呼び出し履歴・同一プロパティ参照安定性は維持されるが、元関数との `===` 参照同一性は変わる（固定データプロパティ `configurable: false && writable: false` は Proxy 不変条件に従い元関数をそのまま返し、その戻り値には再帰フォールバック・下位 `mockChain` 解決を適用しない）。メソッドを持たない純粋 Schema / DTO オブジェクト（例: `Drive.Files.list` の戻り値）はプレーンオブジェクトのまま返す。
 
@@ -43,6 +44,6 @@
 
 ## 非推奨・破壊的変更ポリシー（`1.x` SemVer 安定版契約）
 
-- `v1.0.0` 以降、SemVer `1.x` 安定版ポリシーを適用する。エクスポートパス（`.` / `./setup`）・公開関数（`mockGas`, `mockChain`, `clearMocks`）・公開型（`GasRegistry`, `DeepPartial`）・プラグイン内部名（`'vitest-plugin-gas-mock'`）・サポート要件（Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`、Vitest `^4 || ^5`、TypeScript `>= 5.4`）の削除や非互換変更はメジャーバージョンアップ（`2.0.0`）とする。
+- `v1.0.0` 以降、SemVer `1.x` 安定版ポリシーを適用する。エクスポートパス（`.` / `./setup`）・公開関数（`mockGas`, `mockChain`, `clearMocks`）・公開型（`GasRegistry`, `DeepPartial`）・プラグイン内部名（`'vitest-plugin-gas-mock'`）・サポート要件（Node.js `^22.12.0 || >=24.0.0`、Vitest `^4 || ^5`、`@types/google-apps-script` `^2.0.0`、TypeScript `>= 5.4`）の削除や非互換変更はメジャーバージョンアップ（`2.0.0`）とする。
 - 後方互換を保つ機能追加・新規 GAS サービス追従・オプション拡充はマイナーバージョンアップ（`1.x.0`）、バグ修正・内部改善はパッチバージョンアップ（`1.0.x`）とする。
 - `@types/google-apps-script` の更新により廃止・削除された上流サービス型（旧 Advanced Services 等）は、`GasRegistry` 上でビルド・型チェックエラーを起こさないよう上流同期として整合を取る。
